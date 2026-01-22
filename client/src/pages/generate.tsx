@@ -4,6 +4,7 @@ import { useLocation, Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -109,6 +110,7 @@ export default function GeneratePage() {
 
   const [copiedText, setCopiedText] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [copiedSections, setCopiedSections] = useState<Record<string, boolean>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
 
@@ -331,6 +333,26 @@ export default function GeneratePage() {
     setTimeout(() => setCopiedJson(false), 2000);
   }, [structuredOutput, toast]);
 
+  const handleCopySection = useCallback(
+    async (key: string, text: string) => {
+      const ok = await copyToClipboard(text);
+      if (!ok) {
+        toast({
+          title: "Copy failed",
+          description: "Clipboard is not available in this environment. Please copy manually.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setCopiedSections((prev) => ({ ...prev, [key]: true }));
+      setTimeout(() => {
+        setCopiedSections((prev) => ({ ...prev, [key]: false }));
+      }, 2000);
+    },
+    [toast],
+  );
+
   const handleTextChange = (newText: string) => {
     setEditedText(newText);
     saveFlowState({ renderedTextFinal: newText });
@@ -447,41 +469,240 @@ export default function GeneratePage() {
 
         {structuredOutput && !isLoading && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="overflow-hidden">
-              <Tabs defaultValue="text" className="w-full">
-                <div className="border-b bg-card px-4">
-                  <div className="flex items-center justify-between">
-                    <TabsList className="h-12 bg-transparent border-0 p-0">
-                      <TabsTrigger
-                        value="text"
-                        className="data-[state=active]:bg-transparent data-[state=active]:shadow-none rounded-none border-b-2 border-transparent data-[state=active]:border-primary px-4"
-                        data-testid="tab-text-output"
-                      >
-                        <AlignLeft className="h-4 w-4 mr-2" />
-                        Text Output
-                      </TabsTrigger>
-                      <TabsTrigger
-                        value="json"
-                        className="data-[state=active]:bg-transparent data-[state=active]:shadow-none rounded-none border-b-2 border-transparent data-[state=active]:border-primary px-4"
-                        data-testid="tab-structured-json"
-                      >
-                        <FileJson className="h-4 w-4 mr-2" />
-                        Structured JSON
-                      </TabsTrigger>
-                    </TabsList>
-                  </div>
+            <div className="space-y-6">
+              <Card className="overflow-hidden">
+                <div className="p-4 border-b bg-card flex items-center justify-between">
+                  <h2 className="font-medium">Candidate Selection</h2>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleCopySection("candidates", formatCandidates(structuredOutput))}
+                    data-testid="button-copy-candidates-generate"
+                  >
+                    {copiedSections["candidates"] ? (
+                      <>
+                        <Check className="h-4 w-4 mr-1" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4 mr-1" />
+                        Copy
+                      </>
+                    )}
+                  </Button>
                 </div>
+                <div className="p-4 space-y-3">
+                  {structuredOutput.selected_candidates.map((candidate, i) => (
+                    <div key={i} className="p-3 border rounded-lg">
+                      <div className="flex items-center gap-2 mb-2 flex-wrap">
+                        <Badge variant="outline" className="text-xs">
+                          {candidate.set_role}
+                        </Badge>
+                        <span className="font-mono text-sm">
+                          {candidate.candidate.supplier} / {candidate.candidate.supplier_sku}
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{candidate.one_liner}</p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
 
-                <TabsContent value="text" className="m-0">
-                  <div className="relative p-4">
-                    <div className="flex items-center gap-2 mb-4">
+              <Card className="overflow-hidden">
+                <div className="p-4 border-b bg-card flex items-center justify-between">
+                  <h2 className="font-medium">Comparison Table</h2>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleCopySection("comparison", formatComparison(structuredOutput))}
+                    data-testid="button-copy-comparison-generate"
+                  >
+                    {copiedSections["comparison"] ? (
+                      <>
+                        <Check className="h-4 w-4 mr-1" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4 mr-1" />
+                        Copy
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50">
+                      <tr>
+                        <th className="text-left px-4 py-3 font-medium">Candidate</th>
+                        <th className="text-left px-4 py-3 font-medium">Use Match</th>
+                        <th className="text-left px-4 py-3 font-medium">Differentiation</th>
+                        <th className="text-left px-4 py-3 font-medium">Price Position</th>
+                        <th className="text-left px-4 py-3 font-medium">Cautions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {structuredOutput.comparison_table.map((row, i) => (
+                        <tr key={i} className="border-t">
+                          <td className="px-4 py-3 font-mono text-xs">
+                            {row.candidate.supplier} / {row.candidate.supplier_sku}
+                          </td>
+                          <td className="px-4 py-3">{row.use_match}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1 mb-1">
+                              {row.differentiation.tags.map((tag, j) => (
+                                <Badge key={j} variant="secondary" className="text-xs">
+                                  {tag}
+                                </Badge>
+                              ))}
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {row.differentiation.note}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">{row.price_position}</td>
+                          <td className="px-4 py-3">{row.cautions}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              <Card className="overflow-hidden">
+                <div className="p-4 border-b bg-card flex items-center justify-between">
+                  <h2 className="font-medium">Proposal Reasons</h2>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleCopySection("reasons", formatReasons(structuredOutput))}
+                    data-testid="button-copy-reasons-generate"
+                  >
+                    {copiedSections["reasons"] ? (
+                      <>
+                        <Check className="h-4 w-4 mr-1" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4 mr-1" />
+                        Copy
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <div className="p-4 space-y-4">
+                  {structuredOutput.proposal_reasons.map((reason, i) => (
+                    <div key={i} className="p-3 border rounded-lg">
+                      <div className="font-mono text-sm mb-2">
+                        {reason.candidate.supplier} / {reason.candidate.supplier_sku}
+                      </div>
+                      <ul className="text-sm space-y-1 text-muted-foreground">
+                        <li>{reason.use_match_line}</li>
+                        <li>{reason.differentiation_line}</li>
+                        <li>{reason.price_and_caution_line}</li>
+                      </ul>
+                      {reason.needs_sample_check && reason.needs_sample_check.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {reason.needs_sample_check.map((item, j) => (
+                            <Badge key={j} variant="outline" className="text-xs">
+                              Check: {item}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+
+              <Card className="overflow-hidden">
+                <Tabs defaultValue="text" className="w-full">
+                  <div className="border-b bg-card px-4">
+                    <div className="flex items-center justify-between">
+                      <TabsList className="h-12 bg-transparent border-0 p-0">
+                        <TabsTrigger
+                          value="text"
+                          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none rounded-none border-b-2 border-transparent data-[state=active]:border-primary px-4"
+                          data-testid="tab-text-output"
+                        >
+                          <AlignLeft className="h-4 w-4 mr-2" />
+                          Text Output
+                        </TabsTrigger>
+                        <TabsTrigger
+                          value="json"
+                          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none rounded-none border-b-2 border-transparent data-[state=active]:border-primary px-4"
+                          data-testid="tab-structured-json"
+                        >
+                          <FileJson className="h-4 w-4 mr-2" />
+                          Structured JSON
+                        </TabsTrigger>
+                      </TabsList>
+                    </div>
+                  </div>
+
+                  <TabsContent value="text" className="m-0">
+                    <div className="relative p-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleCopyText}
+                          data-testid="button-copy-text"
+                        >
+                          {copiedText ? (
+                            <>
+                              <Check className="h-4 w-4 mr-1" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-4 w-4 mr-1" />
+                              Copy All
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsEditing(!isEditing)}
+                          data-testid="button-toggle-edit"
+                        >
+                          <Edit3 className="h-4 w-4 mr-1" />
+                          {isEditing ? "Preview" : "Edit"}
+                        </Button>
+                      </div>
+                      {isEditing ? (
+                        <Textarea
+                          value={editedText}
+                          onChange={(e) => handleTextChange(e.target.value)}
+                          className="min-h-[500px] font-sans text-sm"
+                          data-testid="input-edit-text"
+                        />
+                      ) : (
+                        <div
+                          className="prose prose-sm dark:prose-invert max-w-none"
+                          data-testid="text-rendered-output"
+                        >
+                          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed bg-transparent p-0 m-0">
+                            {editedText || renderedText}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="json" className="m-0">
+                    <div className="relative p-4">
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={handleCopyText}
-                        data-testid="button-copy-text"
+                        onClick={handleCopyJson}
+                        className="mb-4"
+                        data-testid="button-copy-json"
                       >
-                        {copiedText ? (
+                        {copiedJson ? (
                           <>
                             <Check className="h-4 w-4 mr-1" />
                             Copied
@@ -489,71 +710,21 @@ export default function GeneratePage() {
                         ) : (
                           <>
                             <Copy className="h-4 w-4 mr-1" />
-                            Copy All
+                            Copy JSON
                           </>
                         )}
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setIsEditing(!isEditing)}
-                        data-testid="button-toggle-edit"
+                      <pre
+                        className="font-mono text-xs bg-muted/30 p-4 rounded-lg overflow-auto max-h-[600px]"
+                        data-testid="text-json-output"
                       >
-                        <Edit3 className="h-4 w-4 mr-1" />
-                        {isEditing ? "Preview" : "Edit"}
-                      </Button>
+                        {JSON.stringify(structuredOutput, null, 2)}
+                      </pre>
                     </div>
-                    {isEditing ? (
-                      <Textarea
-                        value={editedText}
-                        onChange={(e) => handleTextChange(e.target.value)}
-                        className="min-h-[500px] font-sans text-sm"
-                        data-testid="input-edit-text"
-                      />
-                    ) : (
-                      <div
-                        className="prose prose-sm dark:prose-invert max-w-none"
-                        data-testid="text-rendered-output"
-                      >
-                        <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed bg-transparent p-0 m-0">
-                          {editedText || renderedText}
-                        </pre>
-                      </div>
-                    )}
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="json" className="m-0">
-                  <div className="relative p-4">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleCopyJson}
-                      className="mb-4"
-                      data-testid="button-copy-json"
-                    >
-                      {copiedJson ? (
-                        <>
-                          <Check className="h-4 w-4 mr-1" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4 mr-1" />
-                          Copy JSON
-                        </>
-                      )}
-                    </Button>
-                    <pre
-                      className="font-mono text-xs bg-muted/30 p-4 rounded-lg overflow-auto max-h-[600px]"
-                      data-testid="text-json-output"
-                    >
-                      {JSON.stringify(structuredOutput, null, 2)}
-                    </pre>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </Card>
+                  </TabsContent>
+                </Tabs>
+              </Card>
+            </div>
 
             <Card className="p-6 overflow-hidden">
               <h3 className="font-medium mb-4">Edit Structured Fields</h3>
@@ -630,8 +801,7 @@ export default function GeneratePage() {
                             value={subject}
                             onChange={(e) => {
                               const newSubjects = [
-                                ...(structuredOutput.proposal_email?.email_subject_candidates ||
-                                  []),
+                                ...(structuredOutput.proposal_email?.email_subject_candidates || []),
                               ];
                               newSubjects[i] = e.target.value;
                               setStructuredOutput({
@@ -703,4 +873,32 @@ export default function GeneratePage() {
       </main>
     </div>
   );
+}
+
+function formatCandidates(output: FabricProposalOutput): string {
+  return (output.selected_candidates || [])
+    .map(
+      (c) => `[${c.set_role}] ${c.candidate.supplier}/${c.candidate.supplier_sku}: ${c.one_liner}`,
+    )
+    .join("\n");
+}
+
+function formatComparison(output: FabricProposalOutput): string {
+  return (output.comparison_table || [])
+    .map(
+      (r) =>
+        `${r.candidate.supplier}/${r.candidate.supplier_sku} | ${r.use_match} | ${r.differentiation.tags.join(
+          ",",
+        )} | ${r.price_position} | ${r.cautions}`,
+    )
+    .join("\n");
+}
+
+function formatReasons(output: FabricProposalOutput): string {
+  return (output.proposal_reasons || [])
+    .map(
+      (r) =>
+        `${r.candidate.supplier}/${r.candidate.supplier_sku}:\n- ${r.use_match_line}\n- ${r.differentiation_line}\n- ${r.price_and_caution_line}`,
+    )
+    .join("\n\n");
 }
