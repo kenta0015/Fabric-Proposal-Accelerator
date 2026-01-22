@@ -1052,6 +1052,15 @@ function validateOutput(
 export async function generateProposal(
   rawInput: unknown,
 ): Promise<GenerateResponse> {
+  // #region agent log
+  try {
+    fs.appendFileSync('/Users/ken/app_development/Fabric Proposal Accelerator/.cursor/debug.log', JSON.stringify({location:'generate.ts:generateProposal:entry',message:'generateProposal called',data:{hasInput:!!rawInput},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'}) + '\n');
+  } catch (e) {}
+  // #endregion
+  // ⚠️ テスト用: エラーをシミュレートする場合は以下の行のコメントを外してください
+  // キャッシュチェックの前にエラーをthrowすることで、キャッシュを回避してエラーを確実に発生させます
+  // throw new Error("Test error: Simulated server error for P0-5c testing");
+
   const inputResult = FabricProposalInputSchema.safeParse(rawInput);
   if (!inputResult.success) {
     const readable = fromError(inputResult.error);
@@ -1065,6 +1074,10 @@ export async function generateProposal(
   if (bypassCache) {
     console.log("Cache bypass requested - forcing fresh generation");
   }
+
+  // ⚠️ テスト用: エラーをシミュレートする場合は以下の行のコメントを外してください
+  // キャッシュチェックの後でもエラーを発生させたい場合は、ここでもthrowできます
+  // throw new Error("Test error: Simulated server error for P0-5c testing (after cache check)");
 
   if (!bypassCache) {
     const cached = getCachedResponse(cacheKey);
@@ -1234,6 +1247,7 @@ export async function generateProposal(
     structured_output: output,
     rendered_text: rendered,
     cached: false,
+    used_fallback: usedFallbackTemplate,
   };
 
   setCacheEntry(cacheKey, response);

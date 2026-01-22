@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import {
   Loader2,
@@ -18,9 +19,12 @@ import {
   AlignLeft,
   FileJson,
   Edit3,
+  AlertTriangle,
+  RefreshCw,
 } from "lucide-react";
 import { saveFlowState, loadFlowState, clearFlowState } from "@/lib/flowStore";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { formatValue } from "@/lib/formatUtils";
 import type {
   FabricProposalOutput,
   GenerateResponse,
@@ -112,6 +116,8 @@ export default function GeneratePage() {
   const [copiedSections, setCopiedSections] = useState<Record<string, boolean>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [usedFallback, setUsedFallback] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
 
   useEffect(() => {
     const state = loadFlowState();
@@ -196,7 +202,13 @@ export default function GeneratePage() {
 
   const generateMutation = useMutation({
     mutationFn: async ({ bypassCache }: { bypassCache: boolean }) => {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/e438f51a-9a10-4206-8258-f725a019a292',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'generate.tsx:mutationFn:entry',message:'Generate mutation called',data:{bypassCache},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       const resultsForGeneration = getSearchResultsForGeneration();
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/e438f51a-9a10-4206-8258-f725a019a292',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'generate.tsx:mutationFn:after-getResults',message:'Results for generation',data:{resultsCount:resultsForGeneration.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       if (resultsForGeneration.length === 0) {
         throw new Error("No fabrics selected for generation");
       }
@@ -214,14 +226,25 @@ export default function GeneratePage() {
         input.bypass_cache = true;
       }
 
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/e438f51a-9a10-4206-8258-f725a019a292',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'generate.tsx:mutationFn:before-apiRequest',message:'About to call API',data:{inputKeys:Object.keys(input),bypassCache},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       const response = await apiRequest("POST", "/api/generate", input);
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/e438f51a-9a10-4206-8258-f725a019a292',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'generate.tsx:mutationFn:after-apiRequest',message:'API request completed',data:{status:response.status,ok:response.ok},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       const responseData = (await response.json()) as GenerateResponse;
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/e438f51a-9a10-4206-8258-f725a019a292',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'generate.tsx:mutationFn:success',message:'Response parsed successfully',data:{hasOutput:!!responseData.structured_output},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
       return responseData;
     },
     onSuccess: (data) => {
       setStructuredOutput(data.structured_output);
       setRenderedText(data.rendered_text);
       setEditedText(data.rendered_text);
+      setUsedFallback(data.used_fallback || false);
+      setGenerateError(null);
 
       const resultsToSave = getSearchResultsForGeneration();
       const refsToSave = resultsToSave.map((sr) => ({
@@ -243,20 +266,46 @@ export default function GeneratePage() {
         title: data.cached ? "Retrieved from cache" : "Proposal generated",
         description: data.cached
           ? "Using cached result for this input."
-          : "Your fabric proposal has been generated successfully.",
+          : data.used_fallback
+            ? "Proposal generated using fallback template (LLM unavailable)."
+            : "Your fabric proposal has been generated successfully.",
+        variant: data.used_fallback ? "default" : "default",
       });
     },
     onError: (error: Error) => {
+      console.log("Generate mutation error:", error);
+      console.log("Error message:", error.message);
       let message = error.message;
       try {
-        const parsed = JSON.parse(error.message);
-        if (parsed.error) {
-          message = parsed.error;
-          if (parsed.details) {
-            message += `: ${parsed.details}`;
+        // エラーメッセージが "500: {...}" の形式の場合、JSON部分を抽出
+        const jsonMatch = error.message.match(/\{.*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed.error) {
+            message = parsed.error;
+            if (parsed.details) {
+              message += `: ${parsed.details}`;
+            }
+          } else if (parsed.message) {
+            message = parsed.message;
+          }
+        } else {
+          // JSON形式でない場合、直接パースを試みる
+          const parsed = JSON.parse(error.message);
+          if (parsed.error) {
+            message = parsed.error;
+            if (parsed.details) {
+              message += `: ${parsed.details}`;
+            }
           }
         }
-      } catch {}
+      } catch (e) {
+        console.log("Failed to parse error message as JSON:", e);
+        // パースに失敗した場合は元のメッセージを使用
+      }
+      console.log("Final error message:", message);
+      setGenerateError(message);
+      setUsedFallback(false);
       toast({
         title: "Generation failed",
         description: message,
@@ -266,8 +315,12 @@ export default function GeneratePage() {
   });
 
   const handleGenerate = useCallback(() => {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/e438f51a-9a10-4206-8258-f725a019a292',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'generate.tsx:handleGenerate',message:'Generate button clicked',data:{hasStructuredOutput:!!structuredOutput},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+    // #endregion
     // If we already have output, this is a Regenerate action.
     const bypassCache = Boolean(structuredOutput);
+    setGenerateError(null);
     generateMutation.mutate({ bypassCache });
   }, [generateMutation, structuredOutput]);
 
@@ -483,6 +536,38 @@ export default function GeneratePage() {
           </Card>
         )}
 
+        {generateError && !isLoading && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Generation failed</AlertTitle>
+            <AlertDescription className="mt-2">
+              <p className="mb-3">{generateError}</p>
+              <Button
+                onClick={handleGenerate}
+                variant="outline"
+                size="sm"
+                data-testid="button-retry-generate"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {usedFallback && structuredOutput && !isLoading && (
+          <Alert className="mb-6 border-yellow-500/50 bg-yellow-500/10">
+            <AlertTriangle className="h-4 w-4 text-yellow-600" />
+            <AlertTitle className="text-yellow-800 dark:text-yellow-200">
+              Fallback template used
+            </AlertTitle>
+            <AlertDescription className="text-yellow-700 dark:text-yellow-300">
+              The proposal was generated using a fallback template because the AI model was
+              unavailable. Please review the content carefully and edit as needed.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {structuredOutput && !isLoading && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="space-y-6">
@@ -519,7 +604,7 @@ export default function GeneratePage() {
                           {candidate.candidate.supplier} / {candidate.candidate.supplier_sku}
                         </span>
                       </div>
-                      <p className="text-sm text-muted-foreground">{candidate.one_liner}</p>
+                      <p className="text-sm text-muted-foreground">{formatValue(candidate.one_liner, "説明なし")}</p>
                     </div>
                   ))}
                 </div>
@@ -564,21 +649,25 @@ export default function GeneratePage() {
                           <td className="px-4 py-3 font-mono text-xs">
                             {row.candidate.supplier} / {row.candidate.supplier_sku}
                           </td>
-                          <td className="px-4 py-3">{row.use_match}</td>
+                          <td className="px-4 py-3">{formatValue(row.use_match)}</td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap gap-1 mb-1">
-                              {row.differentiation.tags.map((tag, j) => (
-                                <Badge key={j} variant="secondary" className="text-xs">
-                                  {tag}
-                                </Badge>
-                              ))}
+                              {row.differentiation.tags && row.differentiation.tags.length > 0 ? (
+                                row.differentiation.tags.map((tag, j) => (
+                                  <Badge key={j} variant="secondary" className="text-xs">
+                                    {formatValue(tag)}
+                                  </Badge>
+                                ))
+                              ) : (
+                                <span className="text-xs text-muted-foreground">なし</span>
+                              )}
                             </div>
                             <span className="text-xs text-muted-foreground">
-                              {row.differentiation.note}
+                              {formatValue(row.differentiation.note)}
                             </span>
                           </td>
-                          <td className="px-4 py-3">{row.price_position}</td>
-                          <td className="px-4 py-3">{row.cautions}</td>
+                          <td className="px-4 py-3">{formatValue(row.price_position)}</td>
+                          <td className="px-4 py-3">{formatValue(row.cautions)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -615,9 +704,9 @@ export default function GeneratePage() {
                         {reason.candidate.supplier} / {reason.candidate.supplier_sku}
                       </div>
                       <ul className="text-sm space-y-1 text-muted-foreground">
-                        <li>{reason.use_match_line}</li>
-                        <li>{reason.differentiation_line}</li>
-                        <li>{reason.price_and_caution_line}</li>
+                        <li>{formatValue(reason.use_match_line)}</li>
+                        <li>{formatValue(reason.differentiation_line)}</li>
+                        <li>{formatValue(reason.price_and_caution_line)}</li>
                       </ul>
                       {reason.needs_sample_check && reason.needs_sample_check.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">

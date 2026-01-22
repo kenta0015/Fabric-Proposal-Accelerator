@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { type Server } from "http";
+import fs from "fs";
 import { generateProposal } from "./generate";
 import { storage } from "./storage";
 import { insertProposalPackSchema } from "@shared/schema";
@@ -10,12 +11,30 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   app.post("/api/generate", async (req, res) => {
+    // #region agent log
+    try {
+      fs.appendFileSync('/Users/ken/app_development/Fabric Proposal Accelerator/.cursor/debug.log', JSON.stringify({location:'routes.ts:/api/generate:entry',message:'POST /api/generate called',data:{hasBody:!!req.body},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'}) + '\n');
+    } catch (e) {}
+    // #endregion
+    console.log("POST /api/generate called");
     try {
       const result = await generateProposal(req.body);
+      // #region agent log
+      try {
+        fs.appendFileSync('/Users/ken/app_development/Fabric Proposal Accelerator/.cursor/debug.log', JSON.stringify({location:'routes.ts:/api/generate:success',message:'Generate proposal succeeded',data:{hasResult:!!result},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'}) + '\n');
+      } catch (e) {}
+      // #endregion
+      console.log("Generate proposal succeeded");
       res.json(result);
     } catch (error) {
-      console.error("Generate error:", error);
+      // #region agent log
+      try {
+        fs.appendFileSync('/Users/ken/app_development/Fabric Proposal Accelerator/.cursor/debug.log', JSON.stringify({location:'routes.ts:/api/generate:error',message:'Generate error caught',data:{errorMessage:error instanceof Error ? error.message : String(error)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'}) + '\n');
+      } catch (e) {}
+      // #endregion
+      console.error("Generate error caught in route handler:", error);
       const message = error instanceof Error ? error.message : "Unknown error";
+      console.log("Sending error response:", { status: 400, error: message });
       res.status(400).json({ 
         error: message,
         details: error instanceof Error && error.cause ? String(error.cause) : undefined 

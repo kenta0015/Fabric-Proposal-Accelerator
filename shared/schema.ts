@@ -106,6 +106,7 @@ export interface GenerateResponse {
   structured_output: FabricProposalOutput;
   rendered_text: string;
   cached: boolean;
+  used_fallback?: boolean;
 }
 
 export interface GenerateError {

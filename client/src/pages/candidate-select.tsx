@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Info, GripVertical } from "lucide-react";
 import { saveFlowState, loadFlowState } from "@/lib/flowStore";
+import { formatValue } from "@/lib/formatUtils";
 import type { CandidateRef, SearchResult, Fabric } from "@shared/schema";
 
 const PRICE_RANGES = ["Budget", "Mid-range", "Premium", "Luxury"];
@@ -495,19 +496,19 @@ export default function CandidateSelectPage() {
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                           <div>
                             <span className="text-muted-foreground">Composition:</span>{" "}
-                            <span>{result.composition}</span>
+                            <span>{formatValue(result.composition)}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Weight:</span>{" "}
-                            <span>{result.weight_gsm_range}</span>
+                            <span>{formatValue(result.weight_gsm_range)}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Width:</span>{" "}
-                            <span>{result.width_cm_range}</span>
+                            <span>{formatValue(result.width_cm_range)}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Price:</span>{" "}
-                            <span>{result.price_range}</span>
+                            <span>{formatValue(result.price_range)}</span>
                           </div>
                         </div>
                         <div className="flex gap-1 mt-2 flex-wrap">
@@ -703,27 +704,27 @@ export default function CandidateSelectPage() {
                           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
                             <div>
                               <span className="text-muted-foreground">Composition:</span>{" "}
-                              <span>{fabric.composition}</span>
+                              <span>{formatValue(fabric.composition)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">Weight:</span>{" "}
-                              <span>{fabric.weightGsmRange}</span>
+                              <span>{formatValue(fabric.weightGsmRange)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">Width:</span>{" "}
-                              <span>{fabric.widthCmRange}</span>
+                              <span>{formatValue(fabric.widthCmRange)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">Use:</span>{" "}
-                              <span>{fabric.useCase}</span>
+                              <span>{formatValue(fabric.useCase)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">Lead:</span>{" "}
-                              <span>{fabric.leadTimeRange}</span>
+                              <span>{formatValue(fabric.leadTimeRange)}</span>
                             </div>
                           </div>
                           <div className="mt-2 text-sm text-muted-foreground">
-                            <span className="font-medium">Finish:</span> {fabric.finishFunction}
+                            <span className="font-medium">Finish:</span> {formatValue(fabric.finishFunction)}
                           </div>
                           {fabric.tags && fabric.tags.length > 0 && (
                             <div className="flex gap-1 mt-2 flex-wrap">
