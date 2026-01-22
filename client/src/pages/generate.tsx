@@ -1,4 +1,3 @@
-// File: client/src/pages/generate.tsx
 import { useState, useEffect, useCallback } from "react";
 import { useLocation, Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -157,6 +156,11 @@ export default function GeneratePage() {
 
     setIsInitialized(true);
   }, [setLocation, toast]);
+
+  const updateStructuredOutput = useCallback((next: FabricProposalOutput) => {
+    setStructuredOutput(next);
+    saveFlowState({ structuredOutput: next });
+  }, []);
 
   const { data: fetchedFabrics, isLoading: isFetchingFabrics } = useQuery<Fabric[]>({
     queryKey: ["/api/fabrics/by-ids", selectedFabricIds],
@@ -572,7 +576,7 @@ export default function GeneratePage() {
 
               <Card className="overflow-hidden">
                 <div className="p-4 border-b bg-card flex items-center justify-between">
-                  <h2 className="font-medium">Proposal Reasons</h2>
+                  <h2 className="font-medium">Proposal Reasons (Preview)</h2>
                   <Button
                     variant="outline"
                     size="sm"
@@ -748,7 +752,7 @@ export default function GeneratePage() {
                         onChange={(e) => {
                           const newCandidates = [...structuredOutput.selected_candidates];
                           newCandidates[i] = { ...newCandidates[i], one_liner: e.target.value };
-                          setStructuredOutput({
+                          updateStructuredOutput({
                             ...structuredOutput,
                             selected_candidates: newCandidates,
                           });
@@ -756,6 +760,61 @@ export default function GeneratePage() {
                         placeholder="One-liner description"
                         className="text-sm"
                         data-testid={`input-one-liner-${i}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3">
+                    Edit Proposal Reasons
+                  </h4>
+                  {structuredOutput.proposal_reasons.map((reason, i) => (
+                    <div key={i} className="p-3 border rounded-lg mb-2">
+                      <div className="text-sm font-mono mb-2">
+                        {reason.candidate.supplier} / {reason.candidate.supplier_sku}
+                      </div>
+
+                      <Input
+                        value={reason.use_match_line}
+                        onChange={(e) => {
+                          const nextReasons = [...structuredOutput.proposal_reasons];
+                          nextReasons[i] = { ...nextReasons[i], use_match_line: e.target.value };
+                          updateStructuredOutput({ ...structuredOutput, proposal_reasons: nextReasons });
+                        }}
+                        placeholder="Use match line"
+                        className="text-sm mb-2"
+                        data-testid={`input-reason-use-${i}`}
+                      />
+
+                      <Input
+                        value={reason.differentiation_line}
+                        onChange={(e) => {
+                          const nextReasons = [...structuredOutput.proposal_reasons];
+                          nextReasons[i] = {
+                            ...nextReasons[i],
+                            differentiation_line: e.target.value,
+                          };
+                          updateStructuredOutput({ ...structuredOutput, proposal_reasons: nextReasons });
+                        }}
+                        placeholder="Differentiation line"
+                        className="text-sm mb-2"
+                        data-testid={`input-reason-diff-${i}`}
+                      />
+
+                      <Input
+                        value={reason.price_and_caution_line}
+                        onChange={(e) => {
+                          const nextReasons = [...structuredOutput.proposal_reasons];
+                          nextReasons[i] = {
+                            ...nextReasons[i],
+                            price_and_caution_line: e.target.value,
+                          };
+                          updateStructuredOutput({ ...structuredOutput, proposal_reasons: nextReasons });
+                        }}
+                        placeholder="Price and cautions line"
+                        className="text-sm"
+                        data-testid={`input-reason-price-${i}`}
                       />
                     </div>
                   ))}
@@ -772,7 +831,7 @@ export default function GeneratePage() {
                       onChange={(e) => {
                         const newLines = [...structuredOutput.chat_proposal.lines];
                         newLines[i] = e.target.value;
-                        setStructuredOutput({
+                        updateStructuredOutput({
                           ...structuredOutput,
                           chat_proposal: { lines: newLines },
                         });
@@ -804,7 +863,7 @@ export default function GeneratePage() {
                                 ...(structuredOutput.proposal_email?.email_subject_candidates || []),
                               ];
                               newSubjects[i] = e.target.value;
-                              setStructuredOutput({
+                              updateStructuredOutput({
                                 ...structuredOutput,
                                 proposal_email: {
                                   ...structuredOutput.proposal_email!,
@@ -825,7 +884,7 @@ export default function GeneratePage() {
                       <Textarea
                         value={structuredOutput.proposal_email?.email_body || ""}
                         onChange={(e) => {
-                          setStructuredOutput({
+                          updateStructuredOutput({
                             ...structuredOutput,
                             proposal_email: {
                               ...structuredOutput.proposal_email!,
@@ -850,7 +909,7 @@ export default function GeneratePage() {
                               ...(structuredOutput.proposal_email?.email_next_actions || []),
                             ];
                             newActions[i] = e.target.value;
-                            setStructuredOutput({
+                            updateStructuredOutput({
                               ...structuredOutput,
                               proposal_email: {
                                 ...structuredOutput.proposal_email!,
