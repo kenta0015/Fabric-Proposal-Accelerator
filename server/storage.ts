@@ -13,6 +13,7 @@ export interface FabricSearchParams {
   q?: string;
   useCase?: string;
   priceRange?: string;
+  leadTimeRange?: string;
   supplier?: string;
   tags?: string[];
   limit?: number;
@@ -60,7 +61,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async searchFabrics(params: FabricSearchParams): Promise<FabricSearchResult> {
-    const { q, useCase, priceRange, supplier, tags, limit = 20, offset = 0 } = params;
+    const { q, useCase, priceRange, leadTimeRange, supplier, tags, limit = 20, offset = 0 } = params;
     
     const conditions = [];
     
@@ -83,6 +84,10 @@ export class DatabaseStorage implements IStorage {
     
     if (priceRange) {
       conditions.push(eq(fabrics.priceRange, priceRange));
+    }
+    
+    if (leadTimeRange) {
+      conditions.push(eq(fabrics.leadTimeRange, leadTimeRange));
     }
     
     if (supplier) {

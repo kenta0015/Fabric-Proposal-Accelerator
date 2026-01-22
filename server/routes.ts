@@ -78,6 +78,7 @@ export async function registerRoutes(
         q: req.query.q as string | undefined,
         useCase: req.query.useCase as string | undefined,
         priceRange: req.query.priceRange as string | undefined,
+        leadTimeRange: req.query.leadTimeRange as string | undefined,
         supplier: req.query.supplier as string | undefined,
         tags: req.query.tags ? (req.query.tags as string).split(",").filter(Boolean) : undefined,
         limit: req.query.limit ? parseInt(req.query.limit as string, 10) : 20,

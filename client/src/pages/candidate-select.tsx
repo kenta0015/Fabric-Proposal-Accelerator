@@ -13,6 +13,7 @@ import { saveFlowState, loadFlowState } from "@/lib/flowStore";
 import type { CandidateRef, SearchResult, Fabric } from "@shared/schema";
 
 const PRICE_RANGES = ["Budget", "Mid-range", "Premium", "Luxury"];
+const LEAD_TIME_RANGES = ["2-3 weeks", "3-4 weeks", "4-6 weeks", "6-8 weeks", "8-12 weeks"];
 const SUPPLIERS = ["Supplier A", "Supplier B", "Supplier C"];
 const USE_CASES = [
   "Casual wear",
@@ -36,8 +37,10 @@ export default function CandidateSelectPage() {
   const [searchFilter, setSearchFilter] = useState("");
   const [useCaseFilter, setUseCaseFilter] = useState("");
   const [priceRangeFilter, setPriceRangeFilter] = useState("");
+  const [leadTimeRangeFilter, setLeadTimeRangeFilter] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("");
   const [offset, setOffset] = useState(0);
+  const [initialFiltersApplied, setInitialFiltersApplied] = useState(false);
   
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [useOverrideJson, setUseOverrideJson] = useState(false);
@@ -58,7 +61,21 @@ export default function CandidateSelectPage() {
       if (state.selectedFabricIds && state.selectedFabricIds.length > 0) {
         setSelectedIds(new Set(state.selectedFabricIds));
       }
-      if (state.customerRequest) {
+      
+      // 初期フィルタを flowStore から読み込んで反映
+      if (state.initialFilters && !initialFiltersApplied) {
+        if (state.initialFilters.useCase) {
+          setUseCaseFilter(state.initialFilters.useCase);
+        }
+        if (state.initialFilters.priceRange) {
+          setPriceRangeFilter(state.initialFilters.priceRange);
+        }
+        if (state.initialFilters.leadTimeRange) {
+          setLeadTimeRangeFilter(state.initialFilters.leadTimeRange);
+        }
+        setInitialFiltersApplied(true);
+      } else if (state.customerRequest && !initialFiltersApplied) {
+        // フォールバック: 初期フィルタがない場合は従来の方法で useCase を設定
         const itemUse = state.customerRequest.item_use?.toLowerCase() || "";
         const matchingUseCase = USE_CASES.find(uc => 
           itemUse.includes(uc.toLowerCase().split(" ")[0])
@@ -66,15 +83,17 @@ export default function CandidateSelectPage() {
         if (matchingUseCase) {
           setUseCaseFilter(matchingUseCase);
         }
+        setInitialFiltersApplied(true);
       }
     }
-  }, []);
+  }, [initialFiltersApplied]);
 
   const buildQueryString = () => {
     const params = new URLSearchParams();
     if (searchFilter) params.set("q", searchFilter);
     if (useCaseFilter) params.set("useCase", useCaseFilter);
     if (priceRangeFilter) params.set("priceRange", priceRangeFilter);
+    if (leadTimeRangeFilter) params.set("leadTimeRange", leadTimeRangeFilter);
     if (supplierFilter) params.set("supplier", supplierFilter);
     params.set("limit", String(PAGE_SIZE));
     params.set("offset", String(offset));
@@ -82,13 +101,13 @@ export default function CandidateSelectPage() {
   };
 
   const { data: fabricsData, isLoading, isFetching } = useQuery<{ items: Fabric[]; total: number }>({
-    queryKey: ["/api/fabrics", searchFilter, useCaseFilter, priceRangeFilter, supplierFilter, offset],
+    queryKey: ["/api/fabrics", searchFilter, useCaseFilter, priceRangeFilter, leadTimeRangeFilter, supplierFilter, offset],
     queryFn: async () => {
       const response = await fetch(`/api/fabrics?${buildQueryString()}`);
       if (!response.ok) throw new Error("Failed to fetch fabrics");
       return response.json();
     },
-    enabled: !useOverrideJson,
+    enabled: !useOverrideJson && initialFiltersApplied, // 初期フィルタが設定されるまで検索を無効化
   });
 
   const fabrics = fabricsData?.items || [];
@@ -188,6 +207,7 @@ export default function CandidateSelectPage() {
     setSearchFilter("");
     setUseCaseFilter("");
     setPriceRangeFilter("");
+    setLeadTimeRangeFilter("");
     setSupplierFilter("");
     setOffset(0);
   };
@@ -319,27 +339,49 @@ export default function CandidateSelectPage() {
                   </div>
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  <Select value={useCaseFilter} onValueChange={(v) => { setUseCaseFilter(v === "all" ? "" : v); setOffset(0); }}>
+                  <Select value={useCaseFilter || "all"} onValueChange={(v) => { setUseCaseFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[140px]" data-testid="select-use-case">
                       <Filter className="h-4 w-4 mr-2" />
-                      <SelectValue placeholder="Use Case" />
+                      <SelectValue placeholder="Use Case">
+                        {useCaseFilter || "Use Case"}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Use Cases</SelectItem>
                       {USE_CASES.map((uc) => (
                         <SelectItem key={uc} value={uc}>{uc}</SelectItem>
                       ))}
+                      {/* 初期フィルタのuseCaseがUSE_CASESにない場合、追加で表示 */}
+                      {useCaseFilter && !USE_CASES.includes(useCaseFilter) && (
+                        <SelectItem key={useCaseFilter} value={useCaseFilter}>{useCaseFilter}</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                   
-                  <Select value={priceRangeFilter} onValueChange={(v) => { setPriceRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
+                  <Select value={priceRangeFilter || "all"} onValueChange={(v) => { setPriceRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-price-range">
-                      <SelectValue placeholder="Price" />
+                      <SelectValue placeholder="Price">
+                        {priceRangeFilter || "Price"}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Prices</SelectItem>
                       {PRICE_RANGES.map((pr) => (
                         <SelectItem key={pr} value={pr}>{pr}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  
+                  <Select value={leadTimeRangeFilter || "all"} onValueChange={(v) => { setLeadTimeRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
+                    <SelectTrigger className="w-[130px]" data-testid="select-lead-time-range">
+                      <SelectValue placeholder="Lead Time">
+                        {leadTimeRangeFilter || "Lead Time"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Lead Times</SelectItem>
+                      {LEAD_TIME_RANGES.map((lt) => (
+                        <SelectItem key={lt} value={lt}>{lt}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -356,7 +398,7 @@ export default function CandidateSelectPage() {
                     </SelectContent>
                   </Select>
                   
-                  {(searchFilter || useCaseFilter || priceRangeFilter || supplierFilter) && (
+                  {(searchFilter || useCaseFilter || priceRangeFilter || leadTimeRangeFilter || supplierFilter) && (
                     <Button variant="ghost" size="sm" onClick={handleClearFilters} data-testid="button-clear-filters">
                       Clear
                     </Button>

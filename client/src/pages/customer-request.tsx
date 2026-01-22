@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ArrowRight, ArrowLeft, Upload, ChevronDown, ChevronUp, FileJson } from "lucide-react";
-import { saveFlowState, loadFlowState } from "@/lib/flowStore";
+import { saveFlowState, loadFlowState, type InitialFilters } from "@/lib/flowStore";
 import { SearchResultSchema, type SearchResult, type CustomerRequest } from "@shared/schema";
 import { Link } from "wouter";
 
@@ -26,6 +26,77 @@ const formSchema = z.object({
 });
 
 type FormValues = z.infer<typeof formSchema>;
+
+// マッピング関数：Customer Request の入力値を検索フィルタに変換
+function mapToInitialFilters(values: FormValues): InitialFilters {
+  const filters: InitialFilters = {};
+
+  // 用途 → useCase（データベースの値にマッピング）
+  // データベースの値: "Casual wear", "Business casual", "Sportswear", "Outerwear", 
+  // "Formal wear", "Loungewear", "Workwear", "Kids wear", "Uniforms", "Home textiles"
+  if (values.item_use) {
+    const itemUseLower = values.item_use.toLowerCase();
+    // 一般的な用途名をデータベースの値にマッピング
+    if (itemUseLower.includes("jacket") || itemUseLower.includes("coat") || itemUseLower.includes("アウター") || itemUseLower.includes("outer")) {
+      filters.useCase = "Outerwear";
+    } else if (itemUseLower.includes("shirt") || itemUseLower.includes("シャツ") || itemUseLower.includes("blouse")) {
+      filters.useCase = "Casual wear";
+    } else if (itemUseLower.includes("dress") || itemUseLower.includes("ドレス")) {
+      filters.useCase = "Formal wear";
+    } else if (itemUseLower.includes("sport") || itemUseLower.includes("スポーツ") || itemUseLower.includes("active")) {
+      filters.useCase = "Sportswear";
+    } else if (itemUseLower.includes("pajama") || itemUseLower.includes("パジャマ") || itemUseLower.includes("lounge")) {
+      filters.useCase = "Loungewear";
+    } else if (itemUseLower.includes("work") || itemUseLower.includes("作業") || itemUseLower.includes("uniform")) {
+      filters.useCase = "Workwear";
+    } else if (itemUseLower.includes("kid") || itemUseLower.includes("子供") || itemUseLower.includes("child")) {
+      filters.useCase = "Kids wear";
+    } else if (itemUseLower.includes("home") || itemUseLower.includes("ホーム") || itemUseLower.includes("textile")) {
+      filters.useCase = "Home textiles";
+    } else {
+      // マッピングできない場合は、そのまま使用（部分一致検索で探す）
+      filters.useCase = values.item_use;
+    }
+  }
+
+  // 予算 → priceRange（ざっくりマッピング）
+  if (values.budget_range) {
+    const budgetLower = values.budget_range.toLowerCase();
+    // 数値や範囲をざっくり判定
+    if (budgetLower.includes("budget") || budgetLower.includes("low") || budgetLower.includes("安") || budgetLower.includes("500") || budgetLower.includes("600")) {
+      filters.priceRange = "Budget";
+    } else if (budgetLower.includes("mid") || budgetLower.includes("中") || budgetLower.includes("700") || budgetLower.includes("800") || budgetLower.includes("900")) {
+      filters.priceRange = "Mid-range";
+    } else if (budgetLower.includes("premium") || budgetLower.includes("高") || budgetLower.includes("1000") || budgetLower.includes("1200") || budgetLower.includes("1500")) {
+      filters.priceRange = "Premium";
+    } else if (budgetLower.includes("luxury") || budgetLower.includes("最高") || budgetLower.includes("2000") || budgetLower.includes("3000")) {
+      filters.priceRange = "Luxury";
+    }
+  }
+
+  // 納期 → leadTimeRange（データベースの値に合わせてマッピング）
+  // データベースの値: "2-3 weeks", "3-4 weeks", "4-6 weeks", "6-8 weeks", "8-12 weeks"
+  if (values.lead_time_need) {
+    const leadTimeLower = values.lead_time_need.toLowerCase();
+    // 週数や期間をざっくり判定してデータベースの値にマッピング
+    // より具体的な条件を先にチェック（"4 weeks" は "4-6 weeks" にマッピング）
+    if (leadTimeLower.includes("1") || leadTimeLower.includes("2") || leadTimeLower.includes("短") || leadTimeLower.includes("short") || leadTimeLower.includes("急") || leadTimeLower.includes("2-3")) {
+      filters.leadTimeRange = "2-3 weeks";
+    } else if (leadTimeLower.includes("3") && !leadTimeLower.includes("4") && !leadTimeLower.includes("5") && !leadTimeLower.includes("6") || leadTimeLower.includes("3-4")) {
+      // "3" のみ、または "3-4" を含む場合
+      filters.leadTimeRange = "3-4 weeks";
+    } else if (leadTimeLower.includes("4") || leadTimeLower.includes("5") || leadTimeLower.includes("6") || leadTimeLower.includes("中") || leadTimeLower.includes("medium") || leadTimeLower.includes("4-6")) {
+      // "4 weeks" は "4-6 weeks" にマッピング
+      filters.leadTimeRange = "4-6 weeks";
+    } else if (leadTimeLower.includes("7") || leadTimeLower.includes("8") || leadTimeLower.includes("6-8")) {
+      filters.leadTimeRange = "6-8 weeks";
+    } else if (leadTimeLower.includes("9") || leadTimeLower.includes("10") || leadTimeLower.includes("12") || leadTimeLower.includes("長") || leadTimeLower.includes("long") || leadTimeLower.includes("8-12")) {
+      filters.leadTimeRange = "8-12 weeks";
+    }
+    }
+
+    return filters;
+  }
 
 export default function CustomerRequestPage() {
   const [, setLocation] = useLocation();
@@ -119,12 +190,16 @@ export default function CustomerRequestPage() {
       notes: values.notes || undefined,
     };
 
+    // 初期フィルタをマッピング
+    const initialFilters = mapToInitialFilters(values);
+
     saveFlowState({
       customerRequest,
       searchResults,
       useOverrideJson: useOverrideJson && searchResults.length > 0,
       selectedFabricIds: [],
       selectedCandidateRefs: [],
+      initialFilters: Object.keys(initialFilters).length > 0 ? initialFilters : null,
     });
 
     setLocation("/select");

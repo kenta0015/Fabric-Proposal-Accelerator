@@ -2,6 +2,12 @@ import type { CustomerRequest, SearchResult, CandidateRef, FabricProposalOutput 
 
 const FLOW_STORAGE_KEY = "fabric-proposal-flow";
 
+export interface InitialFilters {
+  useCase?: string;
+  priceRange?: string;
+  leadTimeRange?: string;
+}
+
 export interface FlowState {
   customerRequest: CustomerRequest | null;
   searchResults: SearchResult[];
@@ -10,6 +16,7 @@ export interface FlowState {
   useOverrideJson: boolean;
   structuredOutput: FabricProposalOutput | null;
   renderedTextFinal: string;
+  initialFilters: InitialFilters | null;
 }
 
 const defaultState: FlowState = {
@@ -20,6 +27,7 @@ const defaultState: FlowState = {
   useOverrideJson: false,
   structuredOutput: null,
   renderedTextFinal: "",
+  initialFilters: null,
 };
 
 export function loadFlowState(): FlowState {
