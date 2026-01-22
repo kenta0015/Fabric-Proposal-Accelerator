@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Info, GripVertical } from "lucide-react";
 import { saveFlowState, loadFlowState } from "@/lib/flowStore";
 import type { CandidateRef, SearchResult, Fabric } from "@shared/schema";
 
@@ -177,12 +177,13 @@ export default function CandidateSelectPage() {
         return;
       }
 
-      const candidateRefs: CandidateRef[] = [];
-      selectedOverrideRefs.forEach(key => {
+      // 並び替え順序を保持してCandidateRefを作成
+      const candidateRefs: CandidateRef[] = selectedOverrideRefsOrder.map(key => {
         const [supplier, supplier_sku] = key.split("|");
-        candidateRefs.push({ supplier, supplier_sku });
+        return { supplier, supplier_sku };
       });
 
+      // 並び替え順序を保持して保存
       saveFlowState({ 
         selectedCandidateRefs: candidateRefs,
         selectedFabricIds: [],
@@ -197,8 +198,17 @@ export default function CandidateSelectPage() {
         return;
       }
 
+      // selectedIdsOrderとselectedIdsの整合性を確認
+      // selectedIdsOrderに含まれるIDのみを保存（並び替え順序を保持）
+      const validOrderedIds = selectedIdsOrder.filter(id => selectedIds.has(id));
+      
+      // もしselectedIdsOrderに含まれていないIDがあれば追加（念のため）
+      const missingIds = Array.from(selectedIds).filter(id => !selectedIdsOrder.includes(id));
+      const finalOrderedIds = [...validOrderedIds, ...missingIds];
+
+      // 並び替え順序を保持して保存
       saveFlowState({
-        selectedFabricIds: Array.from(selectedIds),
+        selectedFabricIds: finalOrderedIds, // 並び替え順序を保持
         selectedCandidateRefs: [],
       });
     }
@@ -227,7 +237,50 @@ export default function CandidateSelectPage() {
     setOffset(0);
   };
 
+  // 選択済み候補の並び替え関数
+  const moveSelectedUp = (index: number) => {
+    if (index === 0) return;
+    
+    if (useOverrideJson) {
+      const newOrder = [...selectedOverrideRefsOrder];
+      [newOrder[index - 1], newOrder[index]] = [newOrder[index], newOrder[index - 1]];
+      setSelectedOverrideRefsOrder(newOrder);
+    } else {
+      const newOrder = [...selectedIdsOrder];
+      [newOrder[index - 1], newOrder[index]] = [newOrder[index], newOrder[index - 1]];
+      setSelectedIdsOrder(newOrder);
+    }
+  };
+
+  const moveSelectedDown = (index: number) => {
+    if (useOverrideJson) {
+      if (index === selectedOverrideRefsOrder.length - 1) return;
+      const newOrder = [...selectedOverrideRefsOrder];
+      [newOrder[index], newOrder[index + 1]] = [newOrder[index + 1], newOrder[index]];
+      setSelectedOverrideRefsOrder(newOrder);
+    } else {
+      if (index === selectedIdsOrder.length - 1) return;
+      const newOrder = [...selectedIdsOrder];
+      [newOrder[index], newOrder[index + 1]] = [newOrder[index + 1], newOrder[index]];
+      setSelectedIdsOrder(newOrder);
+    }
+  };
+
+  // 選択済み候補のデータを取得（並び替え順で）
+  const getSelectedFabrics = () => {
+    if (useOverrideJson) {
+      return selectedOverrideRefsOrder.map(key => {
+        const [supplier, supplier_sku] = key.split("|");
+        return overrideResults.find(r => r.supplier === supplier && r.supplier_sku === supplier_sku);
+      }).filter(Boolean) as SearchResult[];
+    } else {
+      const fabricsList = fabricsData?.items || [];
+      return selectedIdsOrder.map(id => fabricsList.find(f => f.id === id)).filter(Boolean) as Fabric[];
+    }
+  };
+
   const selectedCount = useOverrideJson ? selectedOverrideRefs.size : selectedIds.size;
+  const selectedItems = selectedCount > 0 ? getSelectedFabrics() : [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -302,6 +355,93 @@ export default function CandidateSelectPage() {
           </div>
         </div>
       </header>
+
+      {/* 選択済み候補の並び替えセクション */}
+      {selectedCount > 0 && (
+        <div className="border-b bg-muted/30 sticky top-[73px] z-40">
+          <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 py-4">
+            <div className="flex items-center gap-2 mb-3">
+              <GripVertical className="h-4 w-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold">Selected Candidates ({selectedCount})</h2>
+              <span className="text-xs text-muted-foreground">Reorder by importance using ↑↓ arrows</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {selectedItems.map((item, index) => {
+                const isFabric = !useOverrideJson;
+                const supplier = isFabric ? (item as Fabric).supplier : (item as SearchResult).supplier;
+                const sku = isFabric ? (item as Fabric).supplierSku : (item as SearchResult).supplier_sku;
+                const priceRange = isFabric ? (item as Fabric).priceRange : (item as SearchResult).price_range;
+                
+                return (
+                  <Card
+                    key={isFabric ? (item as Fabric).id : `${supplier}|${sku}`}
+                    className="p-3 flex items-center gap-2 bg-card border-2 border-primary/20 hover:border-primary/40 transition-colors"
+                  >
+                    <Badge variant="default" className="text-xs bg-primary text-primary-foreground min-w-[2rem] text-center">
+                      #{index + 1}
+                    </Badge>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium">{supplier}</span>
+                        <span className="text-sm text-muted-foreground">{sku}</span>
+                        {priceRange && (
+                          <Badge variant="secondary" className="text-xs">{priceRange}</Badge>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                moveSelectedUp(index);
+                              }}
+                              disabled={index === 0}
+                              data-testid={`button-move-up-${index}`}
+                            >
+                              <ChevronUp className="h-3 w-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Move up</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                moveSelectedDown(index);
+                              }}
+                              disabled={index === selectedItems.length - 1}
+                              data-testid={`button-move-down-${index}`}
+                            >
+                              <ChevronDown className="h-3 w-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Move down</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 py-6">
         {useOverrideJson ? (

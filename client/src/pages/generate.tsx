@@ -167,21 +167,32 @@ export default function GeneratePage() {
     queryFn: async () => {
       if (selectedFabricIds.length === 0) return [];
       const response = await apiRequest("POST", "/api/fabrics/by-ids", { ids: selectedFabricIds });
-      return (await response.json()) as Fabric[];
+      const fabrics = (await response.json()) as Fabric[];
+      return fabrics;
     },
     enabled: isInitialized && !useOverrideJson && selectedFabricIds.length > 0,
   });
 
   const getSearchResultsForGeneration = useCallback((): SearchResult[] => {
     if (useOverrideJson) {
-      return searchResults.filter((sr) =>
-        selectedCandidateRefs.some(
-          (ref) => ref.supplier === sr.supplier && ref.supplier_sku === sr.supplier_sku,
-        ),
-      );
+      // selectedCandidateRefsの順序に従ってフィルタリング
+      return selectedCandidateRefs
+        .map((ref) =>
+          searchResults.find(
+            (sr) => sr.supplier === ref.supplier && sr.supplier_sku === ref.supplier_sku,
+          ),
+        )
+        .filter((sr): sr is SearchResult => sr !== undefined);
     }
-    return (fetchedFabrics || []).map(fabricToSearchResult);
-  }, [useOverrideJson, searchResults, selectedCandidateRefs, fetchedFabrics]);
+    // selectedFabricIdsの順序に従って並び替え
+    if (!fetchedFabrics || fetchedFabrics.length === 0) return [];
+    const fabricMap = new Map(fetchedFabrics.map((f) => [f.id, f]));
+    const orderedResults = selectedFabricIds
+      .map((id) => fabricMap.get(id))
+      .filter((f): f is Fabric => f !== undefined)
+      .map(fabricToSearchResult);
+    return orderedResults;
+  }, [useOverrideJson, searchResults, selectedCandidateRefs, fetchedFabrics, selectedFabricIds]);
 
   const generateMutation = useMutation({
     mutationFn: async ({ bypassCache }: { bypassCache: boolean }) => {
@@ -204,7 +215,8 @@ export default function GeneratePage() {
       }
 
       const response = await apiRequest("POST", "/api/generate", input);
-      return (await response.json()) as GenerateResponse;
+      const responseData = (await response.json()) as GenerateResponse;
+      return responseData;
     },
     onSuccess: (data) => {
       setStructuredOutput(data.structured_output);

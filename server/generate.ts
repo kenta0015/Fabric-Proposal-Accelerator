@@ -1141,6 +1141,85 @@ export async function generateProposal(
     );
   }
 
+  // LLMが返さなかった候補を補完する
+  const llmReturnedKeys = new Set(
+    (output.selected_candidates || []).map(
+      sc => `${sc.candidate.supplier}|${sc.candidate.supplier_sku}`
+    )
+  );
+  const missingCandidates = input.search_results
+    .filter(sr => !llmReturnedKeys.has(`${sr.supplier}|${sr.supplier_sku}`))
+    .map(sr => ({
+      candidate: { supplier: sr.supplier, supplier_sku: sr.supplier_sku },
+      set_role: "safe" as const,
+      one_liner: `用途: ${sr.use_case}／素材: ${sr.composition}（要確認）`,
+    }));
+  
+  if (missingCandidates.length > 0) {
+    output.selected_candidates = [...(output.selected_candidates || []), ...missingCandidates];
+    
+    // comparison_tableとproposal_reasonsにも追加
+    for (const mc of missingCandidates) {
+      const sr = input.search_results.find(
+        s => s.supplier === mc.candidate.supplier && s.supplier_sku === mc.candidate.supplier_sku
+      );
+      if (sr) {
+        output.comparison_table = output.comparison_table || [];
+        output.comparison_table.push({
+          candidate: mc.candidate,
+          use_match: "要確認",
+          price_position: sr.price_range || "要確認",
+          differentiation: {
+            tags: sr.tags || [],
+            note: sr.notes || "",
+          },
+          cautions: "要確認",
+        });
+        
+        output.proposal_reasons = output.proposal_reasons || [];
+        output.proposal_reasons.push({
+          candidate: mc.candidate,
+          use_match_line: `用途は「${sr.use_case}」表記のため、依頼用途との一致は要確認。`,
+          differentiation_line: `差別化はタグ/補足（${(sr.tags || []).join("、")}）を根拠に要確認。`,
+          price_and_caution_line: `価格帯: 要確認／納期: ${sr.lead_time_range || "要確認"}（要確認）`,
+          needs_sample_check: [],
+        });
+      }
+    }
+  }
+
+  // 入力のsearch_resultsの順序に従って出力を並び替え
+  const inputOrderMap = new Map(
+    input.search_results.map((sr, index) => [
+      `${sr.supplier}|${sr.supplier_sku}`,
+      index,
+    ]),
+  );
+
+  const sortByInputOrder = <T extends { candidate: { supplier: string; supplier_sku: string } }>(
+    items: T[],
+  ): T[] => {
+    return items.sort((a, b) => {
+      const keyA = `${a.candidate.supplier}|${a.candidate.supplier_sku}`;
+      const keyB = `${b.candidate.supplier}|${b.candidate.supplier_sku}`;
+      const orderA = inputOrderMap.get(keyA) ?? Infinity;
+      const orderB = inputOrderMap.get(keyB) ?? Infinity;
+      return orderA - orderB;
+    });
+  };
+
+  // selected_candidates, comparison_table, proposal_reasonsを入力順序に従って並び替え
+  const reorderedSelectedCandidates = sortByInputOrder(output.selected_candidates || []);
+  const reorderedComparisonTable = sortByInputOrder(output.comparison_table || []);
+  const reorderedProposalReasons = sortByInputOrder(output.proposal_reasons || []);
+  
+  output = {
+    ...output,
+    selected_candidates: reorderedSelectedCandidates,
+    comparison_table: reorderedComparisonTable,
+    proposal_reasons: reorderedProposalReasons,
+  };
+
   // NG2 finalization: ensure Japanese presence + eliminate ASCII in Japanese fields deterministically.
   ///output = sanitizeOutputForNg2(output);
   ///const ng2Errors = validateNoAsciiInJapaneseFields(output);
