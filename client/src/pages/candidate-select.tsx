@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { saveFlowState, loadFlowState } from "@/lib/flowStore";
 import type { CandidateRef, SearchResult, Fabric } from "@shared/schema";
 
@@ -43,9 +44,11 @@ export default function CandidateSelectPage() {
   const [initialFiltersApplied, setInitialFiltersApplied] = useState(false);
   
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectedIdsOrder, setSelectedIdsOrder] = useState<number[]>([]); // 選択順序を保持
   const [useOverrideJson, setUseOverrideJson] = useState(false);
   const [overrideResults, setOverrideResults] = useState<SearchResult[]>([]);
   const [selectedOverrideRefs, setSelectedOverrideRefs] = useState<Set<string>>(new Set());
+  const [selectedOverrideRefsOrder, setSelectedOverrideRefsOrder] = useState<string[]>([]); // 選択順序を保持
 
   useEffect(() => {
     const state = loadFlowState();
@@ -54,12 +57,14 @@ export default function CandidateSelectPage() {
       setUseOverrideJson(true);
       setOverrideResults(state.searchResults);
       if (state.selectedCandidateRefs && state.selectedCandidateRefs.length > 0) {
-        const refs = new Set(state.selectedCandidateRefs.map(r => `${r.supplier}|${r.supplier_sku}`));
-        setSelectedOverrideRefs(refs);
+        const refs = state.selectedCandidateRefs.map(r => `${r.supplier}|${r.supplier_sku}`);
+        setSelectedOverrideRefs(new Set(refs));
+        setSelectedOverrideRefsOrder(refs); // 選択順序を復元
       }
     } else {
       if (state.selectedFabricIds && state.selectedFabricIds.length > 0) {
         setSelectedIds(new Set(state.selectedFabricIds));
+        setSelectedIdsOrder([...state.selectedFabricIds]); // 選択順序を復元
       }
       
       // 初期フィルタを flowStore から読み込んで反映
@@ -117,8 +122,11 @@ export default function CandidateSelectPage() {
 
   const toggleFabricSelection = (id: number) => {
     const newSelected = new Set(selectedIds);
+    let newOrder = [...selectedIdsOrder];
+    
     if (newSelected.has(id)) {
       newSelected.delete(id);
+      newOrder = newOrder.filter(selectedId => selectedId !== id);
     } else {
       if (newSelected.size >= 5) {
         toast({
@@ -129,14 +137,19 @@ export default function CandidateSelectPage() {
         return;
       }
       newSelected.add(id);
+      newOrder.push(id);
     }
     setSelectedIds(newSelected);
+    setSelectedIdsOrder(newOrder);
   };
 
   const toggleOverrideSelection = (key: string) => {
     const newSelected = new Set(selectedOverrideRefs);
+    let newOrder = [...selectedOverrideRefsOrder];
+    
     if (newSelected.has(key)) {
       newSelected.delete(key);
+      newOrder = newOrder.filter(selectedKey => selectedKey !== key);
     } else {
       if (newSelected.size >= 5) {
         toast({
@@ -147,8 +160,10 @@ export default function CandidateSelectPage() {
         return;
       }
       newSelected.add(key);
+      newOrder.push(key);
     }
     setSelectedOverrideRefs(newSelected);
+    setSelectedOverrideRefsOrder(newOrder);
   };
 
   const handleContinue = () => {
@@ -238,16 +253,50 @@ export default function CandidateSelectPage() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Badge variant="secondary" data-testid="badge-selected-count">
-                {selectedCount} / 5 selected
-              </Badge>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="flex items-center gap-2">
+                      <Badge 
+                        variant={selectedCount >= 3 ? "default" : "secondary"} 
+                        className={selectedCount >= 3 ? "bg-primary text-primary-foreground" : ""}
+                        data-testid="badge-selected-count"
+                      >
+                        {selectedCount} / 5 selected
+                      </Badge>
+                      {selectedCount < 3 && (
+                        <Info className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="text-sm">
+                      {selectedCount < 3 
+                        ? `Select at least 3 candidates (currently ${selectedCount}). Maximum 5 candidates can be selected.`
+                        : `Maximum 5 candidates can be selected. ${selectedCount === 5 ? "Maximum reached." : `${5 - selectedCount} more can be selected.`}`
+                      }
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
               <Button 
                 onClick={handleContinue} 
                 disabled={selectedCount < 3}
+                size="lg"
+                className={selectedCount >= 3 ? "bg-primary hover:bg-primary/90" : ""}
                 data-testid="button-go-to-comparison"
               >
-                Go to Comparison
-                <ArrowRight className="h-4 w-4 ml-2" />
+                {selectedCount < 3 ? (
+                  <>
+                    Select {3 - selectedCount} more to continue
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </>
+                ) : (
+                  <>
+                    Go to Comparison
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -266,6 +315,7 @@ export default function CandidateSelectPage() {
               {overrideResults.map((result) => {
                 const key = `${result.supplier}|${result.supplier_sku}`;
                 const isSelected = selectedOverrideRefs.has(key);
+                const selectionIndex = isSelected ? selectedOverrideRefsOrder.indexOf(key) + 1 : null;
                 
                 return (
                   <Card
@@ -277,15 +327,30 @@ export default function CandidateSelectPage() {
                     data-testid={`card-candidate-${result.supplier_sku}`}
                   >
                     <div className="flex items-start gap-4">
-                      <Checkbox
-                        checked={isSelected}
-                        className="mt-1"
-                        data-testid={`checkbox-${result.supplier_sku}`}
-                      />
+                      <div className="relative">
+                        <Checkbox
+                          checked={isSelected}
+                          className="mt-1"
+                          data-testid={`checkbox-${result.supplier_sku}`}
+                        />
+                        {isSelected && selectionIndex && (
+                          <Badge 
+                            variant="default" 
+                            className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs bg-primary"
+                          >
+                            {selectionIndex}
+                          </Badge>
+                        )}
+                      </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
                           <Badge variant="outline">{result.supplier}</Badge>
                           <span className="font-medium">{result.supplier_sku}</span>
+                          {isSelected && (
+                            <Badge variant="default" className="bg-primary">
+                              Selected #{selectionIndex}
+                            </Badge>
+                          )}
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                           <div>
@@ -406,9 +471,16 @@ export default function CandidateSelectPage() {
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
-                <span data-testid="text-result-count">
-                  {isLoading ? "Loading..." : `${total} fabrics found`}
-                </span>
+                <div className="flex items-center gap-4">
+                  <span data-testid="text-result-count">
+                    {isLoading ? "Loading..." : `${total} fabrics found`}
+                  </span>
+                  {!isLoading && total > 0 && (
+                    <span className="text-xs">
+                      Select 3-5 candidates to proceed (maximum 5)
+                    </span>
+                  )}
+                </div>
                 {totalPages > 1 && (
                   <div className="flex items-center gap-2">
                     <Button
@@ -450,6 +522,7 @@ export default function CandidateSelectPage() {
               <div className="grid grid-cols-1 gap-3">
                 {fabrics.map((fabric) => {
                   const isSelected = selectedIds.has(fabric.id);
+                  const selectionIndex = isSelected ? selectedIdsOrder.indexOf(fabric.id) + 1 : null;
                   
                   return (
                     <Card
@@ -461,16 +534,31 @@ export default function CandidateSelectPage() {
                       data-testid={`card-fabric-${fabric.id}`}
                     >
                       <div className="flex items-start gap-4">
-                        <Checkbox
-                          checked={isSelected}
-                          className="mt-1"
-                          data-testid={`checkbox-fabric-${fabric.id}`}
-                        />
+                        <div className="relative">
+                          <Checkbox
+                            checked={isSelected}
+                            className="mt-1"
+                            data-testid={`checkbox-fabric-${fabric.id}`}
+                          />
+                          {isSelected && selectionIndex && (
+                            <Badge 
+                              variant="default" 
+                              className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs bg-primary"
+                            >
+                              {selectionIndex}
+                            </Badge>
+                          )}
+                        </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-2 flex-wrap">
                             <Badge variant="outline">{fabric.supplier}</Badge>
                             <span className="font-medium">{fabric.supplierSku}</span>
                             <Badge variant="secondary">{fabric.priceRange}</Badge>
+                            {isSelected && (
+                              <Badge variant="default" className="bg-primary">
+                                Selected #{selectionIndex}
+                              </Badge>
+                            )}
                           </div>
                           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
                             <div>
