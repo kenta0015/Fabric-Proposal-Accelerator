@@ -1,0 +1,484 @@
+import { useState, useEffect } from "react";
+import { useLocation, Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useToast } from "@/hooks/use-toast";
+import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { saveFlowState, loadFlowState } from "@/lib/flowStore";
+import type { CandidateRef, SearchResult, Fabric } from "@shared/schema";
+
+const PRICE_RANGES = ["Budget", "Mid-range", "Premium", "Luxury"];
+const SUPPLIERS = ["Supplier A", "Supplier B", "Supplier C"];
+const USE_CASES = [
+  "Casual wear",
+  "Business casual",
+  "Sportswear",
+  "Outerwear",
+  "Formal wear",
+  "Loungewear",
+  "Workwear",
+  "Kids wear",
+  "Uniforms",
+  "Home textiles",
+];
+
+const PAGE_SIZE = 15;
+
+export default function CandidateSelectPage() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  
+  const [searchFilter, setSearchFilter] = useState("");
+  const [useCaseFilter, setUseCaseFilter] = useState("");
+  const [priceRangeFilter, setPriceRangeFilter] = useState("");
+  const [supplierFilter, setSupplierFilter] = useState("");
+  const [offset, setOffset] = useState(0);
+  
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [useOverrideJson, setUseOverrideJson] = useState(false);
+  const [overrideResults, setOverrideResults] = useState<SearchResult[]>([]);
+  const [selectedOverrideRefs, setSelectedOverrideRefs] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const state = loadFlowState();
+    
+    if (state.useOverrideJson && state.searchResults && state.searchResults.length > 0) {
+      setUseOverrideJson(true);
+      setOverrideResults(state.searchResults);
+      if (state.selectedCandidateRefs && state.selectedCandidateRefs.length > 0) {
+        const refs = new Set(state.selectedCandidateRefs.map(r => `${r.supplier}|${r.supplier_sku}`));
+        setSelectedOverrideRefs(refs);
+      }
+    } else {
+      if (state.selectedFabricIds && state.selectedFabricIds.length > 0) {
+        setSelectedIds(new Set(state.selectedFabricIds));
+      }
+      if (state.customerRequest) {
+        const itemUse = state.customerRequest.item_use?.toLowerCase() || "";
+        const matchingUseCase = USE_CASES.find(uc => 
+          itemUse.includes(uc.toLowerCase().split(" ")[0])
+        );
+        if (matchingUseCase) {
+          setUseCaseFilter(matchingUseCase);
+        }
+      }
+    }
+  }, []);
+
+  const buildQueryString = () => {
+    const params = new URLSearchParams();
+    if (searchFilter) params.set("q", searchFilter);
+    if (useCaseFilter) params.set("useCase", useCaseFilter);
+    if (priceRangeFilter) params.set("priceRange", priceRangeFilter);
+    if (supplierFilter) params.set("supplier", supplierFilter);
+    params.set("limit", String(PAGE_SIZE));
+    params.set("offset", String(offset));
+    return params.toString();
+  };
+
+  const { data: fabricsData, isLoading, isFetching } = useQuery<{ items: Fabric[]; total: number }>({
+    queryKey: ["/api/fabrics", searchFilter, useCaseFilter, priceRangeFilter, supplierFilter, offset],
+    queryFn: async () => {
+      const response = await fetch(`/api/fabrics?${buildQueryString()}`);
+      if (!response.ok) throw new Error("Failed to fetch fabrics");
+      return response.json();
+    },
+    enabled: !useOverrideJson,
+  });
+
+  const fabrics = fabricsData?.items || [];
+  const total = fabricsData?.total || 0;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+
+  const toggleFabricSelection = (id: number) => {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      if (newSelected.size >= 5) {
+        toast({
+          title: "Maximum selection reached",
+          description: "You can select up to 5 candidates.",
+          variant: "destructive",
+        });
+        return;
+      }
+      newSelected.add(id);
+    }
+    setSelectedIds(newSelected);
+  };
+
+  const toggleOverrideSelection = (key: string) => {
+    const newSelected = new Set(selectedOverrideRefs);
+    if (newSelected.has(key)) {
+      newSelected.delete(key);
+    } else {
+      if (newSelected.size >= 5) {
+        toast({
+          title: "Maximum selection reached",
+          description: "You can select up to 5 candidates.",
+          variant: "destructive",
+        });
+        return;
+      }
+      newSelected.add(key);
+    }
+    setSelectedOverrideRefs(newSelected);
+  };
+
+  const handleContinue = () => {
+    if (useOverrideJson) {
+      if (selectedOverrideRefs.size < 3) {
+        toast({
+          title: "Not enough candidates",
+          description: "Please select at least 3 candidates.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const candidateRefs: CandidateRef[] = [];
+      selectedOverrideRefs.forEach(key => {
+        const [supplier, supplier_sku] = key.split("|");
+        candidateRefs.push({ supplier, supplier_sku });
+      });
+
+      saveFlowState({ 
+        selectedCandidateRefs: candidateRefs,
+        selectedFabricIds: [],
+      });
+    } else {
+      if (selectedIds.size < 3) {
+        toast({
+          title: "Not enough candidates",
+          description: "Please select at least 3 candidates.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      saveFlowState({
+        selectedFabricIds: Array.from(selectedIds),
+        selectedCandidateRefs: [],
+      });
+    }
+    
+    setLocation("/generate");
+  };
+
+  const handlePrevPage = () => {
+    if (offset > 0) {
+      setOffset(Math.max(0, offset - PAGE_SIZE));
+    }
+  };
+
+  const handleNextPage = () => {
+    if (offset + PAGE_SIZE < total) {
+      setOffset(offset + PAGE_SIZE);
+    }
+  };
+
+  const handleClearFilters = () => {
+    setSearchFilter("");
+    setUseCaseFilter("");
+    setPriceRangeFilter("");
+    setSupplierFilter("");
+    setOffset(0);
+  };
+
+  const selectedCount = useOverrideJson ? selectedOverrideRefs.size : selectedIds.size;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
+        <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 py-4">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <Link href="/new">
+                <Button variant="ghost" size="icon" data-testid="button-back-request">
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h1 className="text-xl font-semibold tracking-tight">Select Candidates</h1>
+                  <p className="text-xs text-muted-foreground">
+                    Step 2: Choose 3-5 fabrics {useOverrideJson ? "(from JSON)" : "(from catalog)"}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Badge variant="secondary" data-testid="badge-selected-count">
+                {selectedCount} / 5 selected
+              </Badge>
+              <Button 
+                onClick={handleContinue} 
+                disabled={selectedCount < 3}
+                data-testid="button-go-to-comparison"
+              >
+                Go to Comparison
+                <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 py-6">
+        {useOverrideJson ? (
+          <div className="space-y-4">
+            <Card className="p-4">
+              <p className="text-sm text-muted-foreground">
+                Showing {overrideResults.length} results from your uploaded JSON. Select 3-5 candidates.
+              </p>
+            </Card>
+            <div className="grid grid-cols-1 gap-3">
+              {overrideResults.map((result) => {
+                const key = `${result.supplier}|${result.supplier_sku}`;
+                const isSelected = selectedOverrideRefs.has(key);
+                
+                return (
+                  <Card
+                    key={key}
+                    className={`p-4 cursor-pointer transition-all ${
+                      isSelected ? "ring-2 ring-primary bg-primary/5" : "hover-elevate"
+                    }`}
+                    onClick={() => toggleOverrideSelection(key)}
+                    data-testid={`card-candidate-${result.supplier_sku}`}
+                  >
+                    <div className="flex items-start gap-4">
+                      <Checkbox
+                        checked={isSelected}
+                        className="mt-1"
+                        data-testid={`checkbox-${result.supplier_sku}`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <Badge variant="outline">{result.supplier}</Badge>
+                          <span className="font-medium">{result.supplier_sku}</span>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+                          <div>
+                            <span className="text-muted-foreground">Composition:</span>{" "}
+                            <span>{result.composition}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Weight:</span>{" "}
+                            <span>{result.weight_gsm_range}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Width:</span>{" "}
+                            <span>{result.width_cm_range}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Price:</span>{" "}
+                            <span>{result.price_range}</span>
+                          </div>
+                        </div>
+                        <div className="flex gap-1 mt-2 flex-wrap">
+                          {result.tags.slice(0, 4).map((tag) => (
+                            <Badge key={tag} variant="secondary" className="text-xs">
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <Card className="p-4">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search SKU, composition, finish..."
+                      value={searchFilter}
+                      onChange={(e) => {
+                        setSearchFilter(e.target.value);
+                        setOffset(0);
+                      }}
+                      className="pl-10"
+                      data-testid="input-search"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <Select value={useCaseFilter} onValueChange={(v) => { setUseCaseFilter(v === "all" ? "" : v); setOffset(0); }}>
+                    <SelectTrigger className="w-[140px]" data-testid="select-use-case">
+                      <Filter className="h-4 w-4 mr-2" />
+                      <SelectValue placeholder="Use Case" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Use Cases</SelectItem>
+                      {USE_CASES.map((uc) => (
+                        <SelectItem key={uc} value={uc}>{uc}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  
+                  <Select value={priceRangeFilter} onValueChange={(v) => { setPriceRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
+                    <SelectTrigger className="w-[130px]" data-testid="select-price-range">
+                      <SelectValue placeholder="Price" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Prices</SelectItem>
+                      {PRICE_RANGES.map((pr) => (
+                        <SelectItem key={pr} value={pr}>{pr}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  
+                  <Select value={supplierFilter} onValueChange={(v) => { setSupplierFilter(v === "all" ? "" : v); setOffset(0); }}>
+                    <SelectTrigger className="w-[130px]" data-testid="select-supplier">
+                      <SelectValue placeholder="Supplier" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Suppliers</SelectItem>
+                      {SUPPLIERS.map((s) => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  
+                  {(searchFilter || useCaseFilter || priceRangeFilter || supplierFilter) && (
+                    <Button variant="ghost" size="sm" onClick={handleClearFilters} data-testid="button-clear-filters">
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
+                <span data-testid="text-result-count">
+                  {isLoading ? "Loading..." : `${total} fabrics found`}
+                </span>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handlePrevPage}
+                      disabled={offset === 0 || isFetching}
+                      data-testid="button-prev-page"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span>Page {currentPage} of {totalPages}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleNextPage}
+                      disabled={offset + PAGE_SIZE >= total || isFetching}
+                      data-testid="button-next-page"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            {isLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : fabrics.length === 0 ? (
+              <Card className="p-8 text-center">
+                <p className="text-muted-foreground">No fabrics found matching your filters.</p>
+                <Button variant="ghost" onClick={handleClearFilters} className="mt-2">
+                  Clear all filters
+                </Button>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-3">
+                {fabrics.map((fabric) => {
+                  const isSelected = selectedIds.has(fabric.id);
+                  
+                  return (
+                    <Card
+                      key={fabric.id}
+                      className={`p-4 cursor-pointer transition-all ${
+                        isSelected ? "ring-2 ring-primary bg-primary/5" : "hover-elevate"
+                      }`}
+                      onClick={() => toggleFabricSelection(fabric.id)}
+                      data-testid={`card-fabric-${fabric.id}`}
+                    >
+                      <div className="flex items-start gap-4">
+                        <Checkbox
+                          checked={isSelected}
+                          className="mt-1"
+                          data-testid={`checkbox-fabric-${fabric.id}`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2 flex-wrap">
+                            <Badge variant="outline">{fabric.supplier}</Badge>
+                            <span className="font-medium">{fabric.supplierSku}</span>
+                            <Badge variant="secondary">{fabric.priceRange}</Badge>
+                          </div>
+                          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
+                            <div>
+                              <span className="text-muted-foreground">Composition:</span>{" "}
+                              <span>{fabric.composition}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Weight:</span>{" "}
+                              <span>{fabric.weightGsmRange}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Width:</span>{" "}
+                              <span>{fabric.widthCmRange}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Use:</span>{" "}
+                              <span>{fabric.useCase}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Lead:</span>{" "}
+                              <span>{fabric.leadTimeRange}</span>
+                            </div>
+                          </div>
+                          <div className="mt-2 text-sm text-muted-foreground">
+                            <span className="font-medium">Finish:</span> {fabric.finishFunction}
+                          </div>
+                          {fabric.tags && fabric.tags.length > 0 && (
+                            <div className="flex gap-1 mt-2 flex-wrap">
+                              {fabric.tags.slice(0, 5).map((tag) => (
+                                <Badge key={tag} variant="secondary" className="text-xs">
+                                  {tag}
+                                </Badge>
+                              ))}
+                              {fabric.tags.length > 5 && (
+                                <Badge variant="secondary" className="text-xs">
+                                  +{fabric.tags.length - 5}
+                                </Badge>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

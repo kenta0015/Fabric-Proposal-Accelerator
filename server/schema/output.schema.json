@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FabricProposalOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["selected_candidates", "comparison_table", "proposal_reasons", "chat_proposal"],
+  "properties": {
+    "selected_candidates": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/SelectedCandidate" }
+    },
+    "comparison_table": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/ComparisonRow" }
+    },
+    "proposal_reasons": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/ProposalReason" }
+    },
+    "chat_proposal": { "$ref": "#/$defs/ChatProposal" },
+    "dropped_candidates": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/DroppedCandidate" }
+    }
+  },
+  "$defs": {
+    "CandidateRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supplier", "supplier_sku"],
+      "properties": {
+        "supplier": { "type": "string", "pattern": "^Supplier\\s+[A-Z]$" },
+        "supplier_sku": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "SelectedCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate", "set_role", "one_liner"],
+      "properties": {
+        "candidate": { "$ref": "#/$defs/CandidateRef" },
+        "set_role": { "type": "string", "enum": ["main", "value_or_leadtime", "differentiation", "safe", "decider"] },
+        "one_liner": { "type": "string", "minLength": 1, "maxLength": 80 }
+      }
+    },
+    "ComparisonRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate", "use_match", "differentiation", "price_position", "cautions"],
+      "properties": {
+        "candidate": { "$ref": "#/$defs/CandidateRef" },
+        "use_match": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "differentiation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tags", "note"],
+          "properties": {
+            "tags": { "type": "array", "minItems": 0, "maxItems": 3, "items": { "type": "string", "minLength": 1, "maxLength": 24 } },
+            "note": { "type": "string", "maxLength": 60 }
+          }
+        },
+        "price_position": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "cautions": { "type": "string", "minLength": 1, "maxLength": 60 }
+      }
+    },
+    "ProposalReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate", "use_match_line", "differentiation_line", "price_and_caution_line"],
+      "properties": {
+        "candidate": { "$ref": "#/$defs/CandidateRef" },
+        "use_match_line": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "differentiation_line": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "price_and_caution_line": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "needs_sample_check": { "type": "array", "maxItems": 3, "items": { "type": "string", "minLength": 1, "maxLength": 30 } }
+      }
+    },
+    "ChatProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines"],
+      "properties": {
+        "lines": { "type": "array", "minItems": 5, "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 90 } }
+      }
+    },
+    "DroppedCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate", "drop_reason"],
+      "properties": {
+        "candidate": { "$ref": "#/$defs/CandidateRef" },
+        "drop_reason": { "type": "string", "minLength": 1, "maxLength": 90 }
+      }
+    }
+  }
+}
