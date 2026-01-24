@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { fabrics } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import { sql, eq } from "drizzle-orm";
 
 const suppliers = ["Supplier A", "Supplier B", "Supplier C"];
 
@@ -95,6 +95,24 @@ function randomTags(): string[] {
   return shuffled.slice(0, count);
 }
 
+// P1-5検証用: 特定のSKUで空タグや少ないタグを生成
+function getTagsForVerification(sku: string): string[] {
+  // 空タグのテストケース（A-0001, B-0001, C-0001）
+  if (sku === "A-0001" || sku === "B-0001" || sku === "C-0001") {
+    return []; // 空タグ
+  }
+  // 1個のタグのテストケース（A-0002, B-0002, C-0002）
+  if (sku === "A-0002" || sku === "B-0002" || sku === "C-0002") {
+    return ["Durable"]; // 1個のタグ
+  }
+  // 2個のタグのテストケース（A-0003, B-0003, C-0003）
+  if (sku === "A-0003" || sku === "B-0003" || sku === "C-0003") {
+    return ["Sustainable", "Organic"]; // 2個のタグ
+  }
+  // それ以外は通常のランダム生成
+  return randomTags();
+}
+
 function generateWeight(): string {
   const base = Math.floor(Math.random() * 300) + 80;
   const range = Math.floor(Math.random() * 30) + 10;
@@ -159,7 +177,8 @@ async function seed() {
     
     for (let i = 0; i < fabricCount; i++) {
       const sku = `${prefix}-${String(skuCounter).padStart(4, "0")}`;
-      const tags = randomTags();
+      // P1-5検証用: 特定のSKUで空タグや少ないタグを生成
+      const tags = getTagsForVerification(sku);
       
       fabricsToInsert.push({
         supplier,
@@ -184,6 +203,77 @@ async function seed() {
   console.log(`Inserted ${fabricsToInsert.length} fabrics into the catalog.`);
 }
 
+// P1-5検証用: テストデータのみ追加（既存データを保持）
+async function addTestDataForP1_5() {
+  console.log("Adding P1-5 test data (empty tags, 1 tag, 2 tags)...");
+  
+  const testCases = [
+    // 空タグ（0個）
+    { sku: "A-0001", supplier: "Supplier A", tags: [] as string[] },
+    { sku: "B-0001", supplier: "Supplier B", tags: [] as string[] },
+    { sku: "C-0001", supplier: "Supplier C", tags: [] as string[] },
+    // 1個のタグ
+    { sku: "A-0002", supplier: "Supplier A", tags: ["Durable"] },
+    { sku: "B-0002", supplier: "Supplier B", tags: ["Durable"] },
+    { sku: "C-0002", supplier: "Supplier C", tags: ["Durable"] },
+    // 2個のタグ
+    { sku: "A-0003", supplier: "Supplier A", tags: ["Sustainable", "Organic"] },
+    { sku: "B-0003", supplier: "Supplier B", tags: ["Sustainable", "Organic"] },
+    { sku: "C-0003", supplier: "Supplier C", tags: ["Sustainable", "Organic"] },
+  ];
+  
+  const fabricsToInsert = [];
+  
+  for (const testCase of testCases) {
+    // 既存のSKUをチェック
+    const existing = await db.select()
+      .from(fabrics)
+      .where(eq(fabrics.supplierSku, testCase.sku))
+      .limit(1);
+    
+    if (existing.length > 0) {
+      console.log(`SKU ${testCase.sku} already exists. Skipping.`);
+      continue;
+    }
+    
+    fabricsToInsert.push({
+      supplier: testCase.supplier,
+      supplierSku: testCase.sku,
+      composition: randomItem(compositions),
+      weightGsmRange: generateWeight(),
+      widthCmRange: generateWidth(),
+      finishFunction: randomItem(finishFunctions),
+      useCase: randomItem(useCases),
+      priceRange: randomItem(priceRanges),
+      leadTimeRange: randomItem(leadTimeRanges),
+      notes: generateNotes(),
+      tags: testCase.tags,
+      tagNote: generateTagNote(testCase.tags),
+    });
+  }
+  
+  if (fabricsToInsert.length > 0) {
+    await db.insert(fabrics).values(fabricsToInsert);
+    console.log(`Inserted ${fabricsToInsert.length} test fabrics for P1-5 verification.`);
+  } else {
+    console.log("All test SKUs already exist. No new test data added.");
+  }
+}
+
+// P1-5検証用: テストデータのみ追加（既存データを保持）
+// 通常のseed()の代わりに、この関数を実行してください
+async function runP1_5TestData() {
+  try {
+    await addTestDataForP1_5();
+    console.log("P1-5 test data added successfully.");
+    process.exit(0);
+  } catch (error) {
+    console.error("Failed to add P1-5 test data:", error);
+    process.exit(1);
+  }
+}
+
+// 通常のシード実行
 seed()
   .then(() => {
     console.log("Seed completed successfully.");
@@ -193,3 +283,7 @@ seed()
     console.error("Seed failed:", err);
     process.exit(1);
   });
+
+// P1-5検証用: テストデータのみ追加する場合は、上記のseed()をコメントアウトして、
+// 以下の行のコメントを外してください：
+// runP1_5TestData();

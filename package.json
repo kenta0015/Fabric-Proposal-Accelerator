@@ -8,7 +8,8 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "test:p1-5": "tsx server/add-p1-5-test-data.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

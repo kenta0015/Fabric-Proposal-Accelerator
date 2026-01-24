@@ -6,6 +6,7 @@ export interface InitialFilters {
   useCase?: string;
   priceRange?: string;
   leadTimeRange?: string;
+  tags?: string[]; // P1-3c: 選択されたタグ（内部値の配列）
 }
 
 export interface FlowState {

@@ -25,6 +25,7 @@ import {
 import { saveFlowState, loadFlowState, clearFlowState } from "@/lib/flowStore";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatValue } from "@/lib/formatUtils";
+import { normalizeTag } from "@shared/tags";
 import type {
   FabricProposalOutput,
   GenerateResponse,
@@ -655,16 +656,21 @@ export default function GeneratePage() {
                               {row.differentiation.tags && row.differentiation.tags.length > 0 ? (
                                 row.differentiation.tags.map((tag, j) => (
                                   <Badge key={j} variant="secondary" className="text-xs">
-                                    {formatValue(tag)}
+                                    {normalizeTag(formatValue(tag))}
                                   </Badge>
                                 ))
                               ) : (
-                                <span className="text-xs text-muted-foreground">なし</span>
+                                <span className="text-xs text-muted-foreground">タグなし（要追記）</span>
                               )}
                             </div>
-                            <span className="text-xs text-muted-foreground">
-                              {formatValue(row.differentiation.note)}
-                            </span>
+                            {row.differentiation.note && (
+                              <span className="text-xs text-muted-foreground">
+                                {formatValue(row.differentiation.note)}
+                              </span>
+                            )}
+                            {!row.differentiation.note && row.differentiation.tags && row.differentiation.tags.length === 0 && (
+                              <span className="text-xs text-muted-foreground">要確認</span>
+                            )}
                           </td>
                           <td className="px-4 py-3">{formatValue(row.price_position)}</td>
                           <td className="px-4 py-3">{formatValue(row.cautions)}</td>

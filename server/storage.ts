@@ -8,6 +8,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, or, ilike, inArray, sql, and } from "drizzle-orm";
+import { convertTagValueToEnglish } from "@shared/tags";
 
 export interface FabricSearchParams {
   q?: string;
@@ -95,7 +96,9 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (tags && tags.length > 0) {
-      conditions.push(sql`${fabrics.tags} ?| array[${sql.join(tags.map(t => sql`${t}`), sql`, `)}]`);
+      // P1-3: 内部値（例: "organic"）を英語タグ（例: "Organic"）に変換して検索
+      const englishTags = tags.map(tag => convertTagValueToEnglish(tag));
+      conditions.push(sql`${fabrics.tags} ?| array[${sql.join(englishTags.map(t => sql`${t}`), sql`, `)}]`);
     }
     
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;

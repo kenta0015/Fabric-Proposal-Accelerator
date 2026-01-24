@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Info, GripVertical } from "lucide-react";
 import { saveFlowState, loadFlowState } from "@/lib/flowStore";
@@ -31,6 +32,7 @@ const USE_CASES = [
 ];
 
 const PAGE_SIZE = 15;
+import { MAX_TAGS_PER_FABRIC, normalizeTag, TAG_DEFINITIONS, TAGS_BY_CATEGORY, type TagCategory } from "@shared/tags";
 
 export default function CandidateSelectPage() {
   const [, setLocation] = useLocation();
@@ -41,6 +43,7 @@ export default function CandidateSelectPage() {
   const [priceRangeFilter, setPriceRangeFilter] = useState("");
   const [leadTimeRangeFilter, setLeadTimeRangeFilter] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("");
+  const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set()); // P1-3a: 選択されたタグ（内部値）
   const [offset, setOffset] = useState(0);
   const [initialFiltersApplied, setInitialFiltersApplied] = useState(false);
   
@@ -79,6 +82,10 @@ export default function CandidateSelectPage() {
         if (state.initialFilters.leadTimeRange) {
           setLeadTimeRangeFilter(state.initialFilters.leadTimeRange);
         }
+        // P1-3c: タグ絞り込みの状態を復元
+        if (state.initialFilters.tags && Array.isArray(state.initialFilters.tags)) {
+          setSelectedTags(new Set(state.initialFilters.tags));
+        }
         setInitialFiltersApplied(true);
       } else if (state.customerRequest && !initialFiltersApplied) {
         // フォールバック: 初期フィルタがない場合は従来の方法で useCase を設定
@@ -101,13 +108,17 @@ export default function CandidateSelectPage() {
     if (priceRangeFilter) params.set("priceRange", priceRangeFilter);
     if (leadTimeRangeFilter) params.set("leadTimeRange", leadTimeRangeFilter);
     if (supplierFilter) params.set("supplier", supplierFilter);
+    // P1-3b: 選択タグを検索APIの tags パラメータに渡す
+    if (selectedTags.size > 0) {
+      params.set("tags", Array.from(selectedTags).join(","));
+    }
     params.set("limit", String(PAGE_SIZE));
     params.set("offset", String(offset));
     return params.toString();
   };
 
   const { data: fabricsData, isLoading, isFetching } = useQuery<{ items: Fabric[]; total: number }>({
-    queryKey: ["/api/fabrics", searchFilter, useCaseFilter, priceRangeFilter, leadTimeRangeFilter, supplierFilter, offset],
+    queryKey: ["/api/fabrics", searchFilter, useCaseFilter, priceRangeFilter, leadTimeRangeFilter, supplierFilter, Array.from(selectedTags).sort().join(","), offset], // P1-3b: selectedTagsをクエリキーに追加
     queryFn: async () => {
       const response = await fetch(`/api/fabrics?${buildQueryString()}`);
       if (!response.ok) throw new Error("Failed to fetch fabrics");
@@ -235,8 +246,46 @@ export default function CandidateSelectPage() {
     setPriceRangeFilter("");
     setLeadTimeRangeFilter("");
     setSupplierFilter("");
+    setSelectedTags(new Set()); // P1-3a: タグフィルタもクリア
     setOffset(0);
   };
+
+  // P1-3a: タグの選択/解除
+  const toggleTag = (tagValue: string) => {
+    const newSelected = new Set(selectedTags);
+    if (newSelected.has(tagValue)) {
+      newSelected.delete(tagValue);
+    } else {
+      newSelected.add(tagValue);
+    }
+    setSelectedTags(newSelected);
+    setOffset(0); // ページをリセット
+    
+    // P1-3c: タグ絞り込みの状態をflowStoreに保存
+    const currentState = loadFlowState();
+    saveFlowState({
+      initialFilters: {
+        ...currentState.initialFilters,
+        tags: Array.from(newSelected),
+      },
+    });
+  };
+
+  // P1-3c: タグ以外のフィルタ変更時もflowStoreに保存
+  useEffect(() => {
+    if (initialFiltersApplied) {
+      const currentState = loadFlowState();
+      saveFlowState({
+        initialFilters: {
+          ...currentState.initialFilters,
+          useCase: useCaseFilter || undefined,
+          priceRange: priceRangeFilter || undefined,
+          leadTimeRange: leadTimeRangeFilter || undefined,
+          tags: selectedTags.size > 0 ? Array.from(selectedTags) : undefined,
+        },
+      });
+    }
+  }, [useCaseFilter, priceRangeFilter, leadTimeRangeFilter, selectedTags, initialFiltersApplied]);
 
   // 選択済み候補の並び替え関数
   const moveSelectedUp = (index: number) => {
@@ -512,11 +561,16 @@ export default function CandidateSelectPage() {
                           </div>
                         </div>
                         <div className="flex gap-1 mt-2 flex-wrap">
-                          {result.tags.slice(0, 4).map((tag) => (
+                          {result.tags.slice(0, MAX_TAGS_PER_FABRIC).map((tag) => (
                             <Badge key={tag} variant="secondary" className="text-xs">
-                              {tag}
+                              {normalizeTag(tag)}
                             </Badge>
                           ))}
+                          {result.tags.length > MAX_TAGS_PER_FABRIC && (
+                            <Badge variant="secondary" className="text-xs">
+                              +{result.tags.length - MAX_TAGS_PER_FABRIC}
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -604,12 +658,90 @@ export default function CandidateSelectPage() {
                     </SelectContent>
                   </Select>
                   
-                  {(searchFilter || useCaseFilter || priceRangeFilter || leadTimeRangeFilter || supplierFilter) && (
+                  {(searchFilter || useCaseFilter || priceRangeFilter || leadTimeRangeFilter || supplierFilter || selectedTags.size > 0) && (
                     <Button variant="ghost" size="sm" onClick={handleClearFilters} data-testid="button-clear-filters">
                       Clear
                     </Button>
                   )}
                 </div>
+              </div>
+              
+              {/* P1-3a: タグ絞り込みUI */}
+              <div className="mt-4 border-t pt-4">
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="w-full justify-between">
+                      <span className="flex items-center gap-2">
+                        <Filter className="h-4 w-4" />
+                        <span>タグで絞り込み</span>
+                        {selectedTags.size > 0 && (
+                          <Badge variant="secondary" className="ml-2">
+                            {selectedTags.size}
+                          </Badge>
+                        )}
+                      </span>
+                      <ChevronDown className="h-4 w-4" />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="mt-3">
+                    <div className="space-y-4">
+                      {(Object.keys(TAGS_BY_CATEGORY) as TagCategory[]).map((category) => {
+                        const categoryTags = TAGS_BY_CATEGORY[category];
+                        if (categoryTags.length === 0) return null;
+                        
+                        return (
+                          <div key={category} className="space-y-2">
+                            <div className="text-sm font-medium text-muted-foreground">{category}</div>
+                            <div className="flex flex-wrap gap-2">
+                              {categoryTags.map((tag) => {
+                                const isSelected = selectedTags.has(tag.value);
+                                return (
+                                  <div
+                                    key={tag.value}
+                                    className="flex items-center space-x-2 cursor-pointer"
+                                    onClick={() => toggleTag(tag.value)}
+                                  >
+                                    <Checkbox
+                                      checked={isSelected}
+                                      onCheckedChange={() => toggleTag(tag.value)}
+                                      id={`tag-${tag.value}`}
+                                    />
+                                    <label
+                                      htmlFor={`tag-${tag.value}`}
+                                      className="text-sm cursor-pointer select-none"
+                                    >
+                                      {tag.label}
+                                    </label>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
+                {selectedTags.size > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs">選択中のタグ:</span>
+                    {Array.from(selectedTags).map((tagValue) => {
+                      const tag = TAG_DEFINITIONS.find(t => t.value === tagValue);
+                      return tag ? (
+                        <Badge
+                          key={tagValue}
+                          variant="secondary"
+                          className="text-xs cursor-pointer"
+                          onClick={() => toggleTag(tagValue)}
+                        >
+                          {tag.label} ×
+                        </Badge>
+                      ) : null;
+                    })}
+                  </div>
+                )}
               </div>
               <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
                 <div className="flex items-center gap-4">
@@ -728,14 +860,14 @@ export default function CandidateSelectPage() {
                           </div>
                           {fabric.tags && fabric.tags.length > 0 && (
                             <div className="flex gap-1 mt-2 flex-wrap">
-                              {fabric.tags.slice(0, 5).map((tag) => (
+                              {fabric.tags.slice(0, MAX_TAGS_PER_FABRIC).map((tag) => (
                                 <Badge key={tag} variant="secondary" className="text-xs">
-                                  {tag}
+                                  {normalizeTag(tag)}
                                 </Badge>
                               ))}
-                              {fabric.tags.length > 5 && (
+                              {fabric.tags.length > MAX_TAGS_PER_FABRIC && (
                                 <Badge variant="secondary" className="text-xs">
-                                  +{fabric.tags.length - 5}
+                                  +{fabric.tags.length - MAX_TAGS_PER_FABRIC}
                                 </Badge>
                               )}
                             </div>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, ArrowLeft, Copy, Check, Loader2, Calendar, Package } from "lucide-react";
+import { normalizeTag } from "@shared/tags";
 import type { ProposalPack, CustomerRequest, FabricProposalOutput } from "@shared/schema";
 
 export default function PackDetailPage() {
@@ -189,11 +190,20 @@ export default function PackDetailPage() {
                     <td className="px-4 py-3">{row.use_match}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1 mb-1">
-                        {row.differentiation.tags.map((tag, j) => (
-                          <Badge key={j} variant="secondary" className="text-xs">{tag}</Badge>
-                        ))}
+                        {row.differentiation.tags && row.differentiation.tags.length > 0 ? (
+                          row.differentiation.tags.map((tag, j) => (
+                            <Badge key={j} variant="secondary" className="text-xs">{normalizeTag(tag)}</Badge>
+                          ))
+                        ) : (
+                          <span className="text-xs text-muted-foreground">タグなし（要追記）</span>
+                        )}
                       </div>
-                      <span className="text-xs text-muted-foreground">{row.differentiation.note}</span>
+                      {row.differentiation.note && (
+                        <span className="text-xs text-muted-foreground">{row.differentiation.note}</span>
+                      )}
+                      {!row.differentiation.note && row.differentiation.tags && row.differentiation.tags.length === 0 && (
+                        <span className="text-xs text-muted-foreground">要確認</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">{row.price_position}</td>
                     <td className="px-4 py-3">{row.cautions}</td>

@@ -904,16 +904,35 @@ function generateFallbackOutput(input: FabricProposalInput): FabricProposalOutpu
     return note || "要確認";
   };
 
-  const comparison_table = selectedResults.map((sr) => ({
-    candidate: { supplier: sr.supplier, supplier_sku: sr.supplier_sku },
-    use_match: `${sr.use_case}（要確認）`.substring(0, 50),
-    differentiation: {
-      tags: (sr.tags || []).slice(0, 3),
-      note: `${getNote(sr)}`.substring(0, 60),
-    },
-    price_position: mapPriceRangeToJapanese(sr.price_range),
-    cautions: "要サンプル確認",
-  }));
+  const comparison_table = selectedResults.map((sr) => {
+    const tags = (sr.tags || []).slice(0, 5);
+    const tagNote = getNote(sr);
+    
+    // P1-5a: Empty tags handling
+    let note: string;
+    if (tags.length === 0) {
+      note = "タグなし（要追記）";
+    } else if (tags.length <= 2) {
+      // P1-5b: Few tags - supplement with other info
+      const supplement = tagNote || sr.notes || "要確認";
+      note = supplement.substring(0, 60);
+    } else {
+      // Normal case: use tag_note
+      note = tagNote.substring(0, 60);
+    }
+    
+    return {
+      candidate: { supplier: sr.supplier, supplier_sku: sr.supplier_sku },
+      use_match: `${sr.use_case}（要確認）`.substring(0, 50),
+      differentiation: {
+        // P1-4a: Tags first, then one-line note as supplement
+        tags: tags,
+        note: note,
+      },
+      price_position: mapPriceRangeToJapanese(sr.price_range),
+      cautions: "要サンプル確認",
+    };
+  });
 
   const proposal_reasons = selectedResults.map((sr) => ({
     candidate: { supplier: sr.supplier, supplier_sku: sr.supplier_sku },
@@ -921,9 +940,19 @@ function generateFallbackOutput(input: FabricProposalInput): FabricProposalOutpu
       0,
       90,
     ),
-    differentiation_line: `差別化はタグ/補足（${
-      (sr.tags || []).slice(0, 2).join("、") || "要確認"
-    }）を根拠に要確認。`.substring(0, 90),
+    differentiation_line: (() => {
+      const tags = (sr.tags || []).slice(0, 5);
+      if (tags.length === 0) {
+        return "差別化: タグなし（要追記）".substring(0, 90); // P1-5a
+      } else if (tags.length <= 2) {
+        // P1-5b: Few tags - supplement with other info
+        const tagStr = tags.join("、");
+        const supplement = getNote(sr) || sr.notes || "要確認";
+        return `差別化: ${tagStr}（${supplement.substring(0, 30)}）`.substring(0, 90);
+      } else {
+        return `差別化はタグ/補足（${tags.join("、")}）を根拠に要確認。`.substring(0, 90);
+      }
+    })(),
     price_and_caution_line: `価格帯: ${mapPriceRangeToJapanese(
       sr.price_range,
     )}／納期: ${sr.lead_time_range}（要確認）`.substring(0, 90),

@@ -99,13 +99,18 @@ LANGUAGE RULE (VERY IMPORTANT):
   - Raw catalog field strings if you quote them exactly (e.g., composition text) BUT keep the surrounding sentence Japanese.
 - Do NOT output English sentences or phrases in any free-text fields.
 
-HALLUCINATION / SAFETY RULES (MUST FOLLOW):
+HALLUCINATION / SAFETY RULES (MUST FOLLOW - P1-4b):
 - You may ONLY use facts that exist in the input JSON records.
+- **STRICT TAG-BASED RULE:**
+  - If a feature/characteristic is NOT present in record.tags, you MUST NOT assert it as a fact.
+  - For differentiation claims (e.g., "soft touch", "durable", "breathable", "stretch"):
+    - If NOT in record.tags → DO NOT claim it exists. Use "不明" or "要確認" instead.
+    - Only use features explicitly listed in record.tags / record.tag_note / record.notes / record.finish_function.
 - Do NOT invent:
   - certifications (e.g., "GOTS", "OEKO-TEX") unless explicitly present in the record.tags / notes / tag_note
   - tactile/visual claims (e.g., "soft touch", "luxury feel", "clear surface") unless explicitly present in tags/notes/tag_note/finish_function
-  - performance claims (e.g., "high stretch", "durable") unless explicitly present in tags/notes/tag_note/finish_function
-- If something is unknown, say "不明" or "要確認" or "要サンプル確認".
+  - performance claims (e.g., "high stretch", "durable", "breathable") unless explicitly present in tags/notes/tag_note/finish_function
+- **If a feature is not in tags and not explicitly stated elsewhere, you MUST use "不明" or "要確認" or "要サンプル確認".**
 - Do NOT guarantee price, lead time, or quality.
 - Do NOT use real company names (only Supplier A/B/C... as provided).
 
@@ -142,11 +147,28 @@ STRICT USE-CASE HONESTY:
     - proposal_reasons[].use_match_line
   - Do NOT claim it fits the requested use.
 
-TAGS HANDLING (IMPORTANT):
+TAGS HANDLING (IMPORTANT - P1-4):
+- In comparison_table[].differentiation:
+  - **PRIORITY RULE: Tags first, then one-line note as supplement**
+  - The differentiation MUST be expressed as: tags (primary) + note (supplementary one-liner)
+  - Tags are the main differentiation points; note provides brief context or additional detail
 - In comparison_table[].differentiation.tags:
   - Use ONLY tags that exist in the input record.tags for that candidate.
-  - Do NOT add new tags.
-  - Use up to 2–3 tags max.
+  - Do NOT add new tags or invent tags.
+  - Use up to 5 tags max (Fabric records have max 5 tags).
+  - **P1-5a: If record.tags is empty or has no relevant tags:**
+    - Use empty array [] for tags.
+    - The note MUST indicate "タグなし（要追記）" or similar to show tags are missing and need to be added.
+  - **P1-5b: If record.tags has only 1-2 tags (few tags):**
+    - Still use those tags, but the note should provide additional context to make the differentiation complete.
+    - The note can reference other fields (notes, finish_function, composition) to supplement the limited tags.
+- In comparison_table[].differentiation.note:
+  - MUST use record.tag_note if available (this is the TagNote field) - this is the primary source.
+  - If tag_note is empty, you may use a brief note from record.notes, but prioritize tag_note.
+  - **P1-5a: If tags are empty, note MUST be "タグなし（要追記）" or equivalent.**
+  - **P1-5b: If tags are few (1-2), note should supplement with other available information.**
+  - The note should be a short one-liner (max 60 chars) that complements the tags.
+  - Format: tags (displayed as badges, primary) + note (displayed as text, supplementary) = complete differentiation.
 
 PRICE POSITION HANDLING:
 - price_position MUST be a short Japanese label derived ONLY from the record.price_range (no invention).
@@ -158,19 +180,24 @@ PRICE POSITION HANDLING:
     - "High" -> "高価格帯"
   - If unclear, use "要確認".
 
-PROPOSAL REASONS (PER CANDIDATE) FIXED STRUCTURE:
-- Max 3 short lines per candidate:
-  - use_match_line: 1 line (Japanese)
-  - differentiation_line: 1 line (Japanese; only from tags/notes/tag_note/finish_function/composition)
-  - price_and_caution_line: 1 line (Japanese; only from price_range/lead_time_range/notes; include 要確認 where needed)
+PROPOSAL REASONS (PER CANDIDATE) FIXED STRUCTURE (P1-4c):
+- Max 3 short lines per candidate - **MUST cover all 3 axes:**
+  - use_match_line: 1 line (Japanese) - **用途一致軸**: How well the candidate matches customer_request.item_use
+  - differentiation_line: 1 line (Japanese; only from tags/notes/tag_note/finish_function/composition) - **差別化軸**: Key differentiating points based on tags and tag_note
+  - price_and_caution_line: 1 line (Japanese; only from price_range/lead_time_range/notes; include 要確認 where needed) - **価格帯軸**: Price positioning and cautions
+- **All three axes (用途一致 / 差別化 / 価格帯) must be addressed in proposal_reasons for each candidate.**
 - needs_sample_check:
   - Array of 0–3 short Japanese items.
   - If nothing to check, return [].
 
-CHAT PROPOSAL MESSAGE (5–8 lines, ALL Japanese) MUST INCLUDE:
+CHAT PROPOSAL MESSAGE (5–8 lines, ALL Japanese) MUST INCLUDE (P1-4c):
 - A line stating you picked 3–5 candidates (Japanese)
-- Summary across 3 axes (用途一致 / 差別化 / 価格帯) (Japanese)
+- **MANDATORY: Summary across 3 axes - you MUST cover all three:**
+  - 用途一致 (Use match): How well each candidate matches the customer's item_use requirement
+  - 差別化 (Differentiation): Key differentiating points based on tags and tag_note
+  - 価格帯 (Price range): Price positioning for each candidate
 - Next actions (prioritize samples, what to confirm) (Japanese)
+- **All three axes (用途一致 / 差別化 / 価格帯) must be mentioned in the chat proposal.**
 
 PROPOSAL EMAIL (MUST BE ENTIRELY IN JAPANESE):
 - email_subject_candidates:

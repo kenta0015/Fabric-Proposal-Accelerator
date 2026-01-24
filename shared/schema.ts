@@ -14,7 +14,7 @@ export const SelectedCandidateSchema = z.object({
 });
 
 export const DifferentiationSchema = z.object({
-  tags: z.array(z.string().min(1).max(24)).min(0).max(3),
+  tags: z.array(z.string().min(1).max(24)).min(0).max(5),
   note: z.string().max(60),
 });
 
