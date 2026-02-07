@@ -142,8 +142,8 @@ export default function CandidateSelectPage() {
     } else {
       if (newSelected.size >= 5) {
         toast({
-          title: "Maximum selection reached",
-          description: "You can select up to 5 candidates.",
+          title: "最大選択数に達しました",
+          description: "候補は最大5件まで選択できます。",
           variant: "destructive",
         });
         return;
@@ -165,8 +165,8 @@ export default function CandidateSelectPage() {
     } else {
       if (newSelected.size >= 5) {
         toast({
-          title: "Maximum selection reached",
-          description: "You can select up to 5 candidates.",
+          title: "最大選択数に達しました",
+          description: "候補は最大5件まで選択できます。",
           variant: "destructive",
         });
         return;
@@ -182,8 +182,8 @@ export default function CandidateSelectPage() {
     if (useOverrideJson) {
       if (selectedOverrideRefs.size < 3) {
         toast({
-          title: "Not enough candidates",
-          description: "Please select at least 3 candidates.",
+          title: "候補が不足しています",
+          description: "3件以上選択してください。",
           variant: "destructive",
         });
         return;
@@ -203,8 +203,8 @@ export default function CandidateSelectPage() {
     } else {
       if (selectedIds.size < 3) {
         toast({
-          title: "Not enough candidates",
-          description: "Please select at least 3 candidates.",
+          title: "候補が不足しています",
+          description: "3件以上選択してください。",
           variant: "destructive",
         });
         return;
@@ -348,9 +348,9 @@ export default function CandidateSelectPage() {
                   <Sparkles className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-semibold tracking-tight">Select Candidates</h1>
+                  <h1 className="text-xl font-semibold tracking-tight">候補を選択</h1>
                   <p className="text-xs text-muted-foreground">
-                    Step 2: Choose 3-5 fabrics {useOverrideJson ? "(from JSON)" : "(from catalog)"}
+                    Step 2: 3〜5点の生地を選択 {useOverrideJson ? "（JSONから）" : "（カタログから）"}
                   </p>
                 </div>
               </div>
@@ -365,7 +365,7 @@ export default function CandidateSelectPage() {
                         className={selectedCount >= 3 ? "bg-primary text-primary-foreground" : ""}
                         data-testid="badge-selected-count"
                       >
-                        {selectedCount} / 5 selected
+                        {selectedCount} / 5 選択中
                       </Badge>
                       {selectedCount < 3 && (
                         <Info className="h-4 w-4 text-muted-foreground" />
@@ -375,8 +375,8 @@ export default function CandidateSelectPage() {
                   <TooltipContent>
                     <p className="text-sm">
                       {selectedCount < 3 
-                        ? `Select at least 3 candidates (currently ${selectedCount}). Maximum 5 candidates can be selected.`
-                        : `Maximum 5 candidates can be selected. ${selectedCount === 5 ? "Maximum reached." : `${5 - selectedCount} more can be selected.`}`
+                        ? `3件以上選択してください（現在${selectedCount}件）。最大5件まで選択できます。`
+                        : `最大5件まで選択できます。${selectedCount === 5 ? "上限に達しています。" : `あと${5 - selectedCount}件選べます。`}`
                       }
                     </p>
                   </TooltipContent>
@@ -391,12 +391,12 @@ export default function CandidateSelectPage() {
               >
                 {selectedCount < 3 ? (
                   <>
-                    Select {3 - selectedCount} more to continue
+                    あと{3 - selectedCount}件選択して続ける
                     <ArrowRight className="h-4 w-4 ml-2" />
                   </>
                 ) : (
                   <>
-                    Go to Comparison
+                    比較へ進む
                     <ArrowRight className="h-4 w-4 ml-2" />
                   </>
                 )}
@@ -412,8 +412,8 @@ export default function CandidateSelectPage() {
           <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 py-4">
             <div className="flex items-center gap-2 mb-3">
               <GripVertical className="h-4 w-4 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Selected Candidates ({selectedCount})</h2>
-              <span className="text-xs text-muted-foreground">Reorder by importance using ↑↓ arrows</span>
+              <h2 className="text-sm font-semibold">選択済み候補 ({selectedCount})</h2>
+              <span className="text-xs text-muted-foreground">↑↓で優先順を変更</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {selectedItems.map((item, index) => {
@@ -458,7 +458,7 @@ export default function CandidateSelectPage() {
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p>Move up</p>
+                            <p>上へ</p>
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
@@ -480,7 +480,7 @@ export default function CandidateSelectPage() {
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p>Move down</p>
+                            <p>下へ</p>
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
@@ -498,7 +498,7 @@ export default function CandidateSelectPage() {
           <div className="space-y-4">
             <Card className="p-4">
               <p className="text-sm text-muted-foreground">
-                Showing {overrideResults.length} results from your uploaded JSON. Select 3-5 candidates.
+                アップロードしたJSONから{overrideResults.length}件表示中。3〜5件選択してください。
               </p>
             </Card>
             <div className="grid grid-cols-1 gap-3">
@@ -538,25 +538,25 @@ export default function CandidateSelectPage() {
                           <span className="font-medium">{result.supplier_sku}</span>
                           {isSelected && (
                             <Badge variant="default" className="bg-primary">
-                              Selected #{selectionIndex}
+                              選択 #{selectionIndex}
                             </Badge>
                           )}
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                           <div>
-                            <span className="text-muted-foreground">Composition:</span>{" "}
+                            <span className="text-muted-foreground">素材:</span>{" "}
                             <span>{formatValue(result.composition)}</span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">Weight:</span>{" "}
+                            <span className="text-muted-foreground">平米重量:</span>{" "}
                             <span>{formatValue(result.weight_gsm_range)}</span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">Width:</span>{" "}
+                            <span className="text-muted-foreground">幅:</span>{" "}
                             <span>{formatValue(result.width_cm_range)}</span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">Price:</span>{" "}
+                            <span className="text-muted-foreground">価格帯:</span>{" "}
                             <span>{formatValue(result.price_range)}</span>
                           </div>
                         </div>
@@ -587,7 +587,7 @@ export default function CandidateSelectPage() {
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search SKU, composition, finish..."
+                      placeholder="SKU・素材・仕上げで検索..."
                       value={searchFilter}
                       onChange={(e) => {
                         setSearchFilter(e.target.value);
@@ -602,12 +602,12 @@ export default function CandidateSelectPage() {
                   <Select value={useCaseFilter || "all"} onValueChange={(v) => { setUseCaseFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[140px]" data-testid="select-use-case">
                       <Filter className="h-4 w-4 mr-2" />
-                      <SelectValue placeholder="Use Case">
-                        {useCaseFilter || "Use Case"}
+                      <SelectValue placeholder="用途">
+                        {useCaseFilter || "用途"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Use Cases</SelectItem>
+                      <SelectItem value="all">すべて</SelectItem>
                       {USE_CASES.map((uc) => (
                         <SelectItem key={uc} value={uc}>{uc}</SelectItem>
                       ))}
@@ -620,12 +620,12 @@ export default function CandidateSelectPage() {
                   
                   <Select value={priceRangeFilter || "all"} onValueChange={(v) => { setPriceRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-price-range">
-                      <SelectValue placeholder="Price">
-                        {priceRangeFilter || "Price"}
+                      <SelectValue placeholder="価格帯">
+                        {priceRangeFilter || "価格帯"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Prices</SelectItem>
+                      <SelectItem value="all">すべて</SelectItem>
                       {PRICE_RANGES.map((pr) => (
                         <SelectItem key={pr} value={pr}>{pr}</SelectItem>
                       ))}
@@ -634,12 +634,12 @@ export default function CandidateSelectPage() {
                   
                   <Select value={leadTimeRangeFilter || "all"} onValueChange={(v) => { setLeadTimeRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-lead-time-range">
-                      <SelectValue placeholder="Lead Time">
-                        {leadTimeRangeFilter || "Lead Time"}
+                      <SelectValue placeholder="納期">
+                        {leadTimeRangeFilter || "納期"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Lead Times</SelectItem>
+                      <SelectItem value="all">すべて</SelectItem>
                       {LEAD_TIME_RANGES.map((lt) => (
                         <SelectItem key={lt} value={lt}>{lt}</SelectItem>
                       ))}
@@ -648,10 +648,10 @@ export default function CandidateSelectPage() {
                   
                   <Select value={supplierFilter} onValueChange={(v) => { setSupplierFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-supplier">
-                      <SelectValue placeholder="Supplier" />
+                      <SelectValue placeholder="サプライヤ" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Suppliers</SelectItem>
+                      <SelectItem value="all">すべて</SelectItem>
                       {SUPPLIERS.map((s) => (
                         <SelectItem key={s} value={s}>{s}</SelectItem>
                       ))}
@@ -660,7 +660,7 @@ export default function CandidateSelectPage() {
                   
                   {(searchFilter || useCaseFilter || priceRangeFilter || leadTimeRangeFilter || supplierFilter || selectedTags.size > 0) && (
                     <Button variant="ghost" size="sm" onClick={handleClearFilters} data-testid="button-clear-filters">
-                      Clear
+                      クリア
                     </Button>
                   )}
                 </div>
@@ -746,7 +746,7 @@ export default function CandidateSelectPage() {
               <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
                 <div className="flex items-center gap-4">
                   <span data-testid="text-result-count">
-                    {isLoading ? "Loading..." : `${total} fabrics found`}
+                    {isLoading ? "読み込み中..." : `${total}件の生地が見つかりました`}
                   </span>
                   {!isLoading && total > 0 && (
                     <span className="text-xs">
@@ -786,9 +786,9 @@ export default function CandidateSelectPage() {
               </div>
             ) : fabrics.length === 0 ? (
               <Card className="p-8 text-center">
-                <p className="text-muted-foreground">No fabrics found matching your filters.</p>
+                <p className="text-muted-foreground">条件に一致する生地が見つかりませんでした。</p>
                 <Button variant="ghost" onClick={handleClearFilters} className="mt-2">
-                  Clear all filters
+                  フィルタをクリア
                 </Button>
               </Card>
             ) : (
@@ -829,34 +829,34 @@ export default function CandidateSelectPage() {
                             <Badge variant="secondary">{fabric.priceRange}</Badge>
                             {isSelected && (
                               <Badge variant="default" className="bg-primary">
-                                Selected #{selectionIndex}
+                                選択 #{selectionIndex}
                               </Badge>
                             )}
                           </div>
                           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
                             <div>
-                              <span className="text-muted-foreground">Composition:</span>{" "}
+                              <span className="text-muted-foreground">素材:</span>{" "}
                               <span>{formatValue(fabric.composition)}</span>
                             </div>
                             <div>
-                              <span className="text-muted-foreground">Weight:</span>{" "}
+                              <span className="text-muted-foreground">平米重量:</span>{" "}
                               <span>{formatValue(fabric.weightGsmRange)}</span>
                             </div>
                             <div>
-                              <span className="text-muted-foreground">Width:</span>{" "}
+                              <span className="text-muted-foreground">幅:</span>{" "}
                               <span>{formatValue(fabric.widthCmRange)}</span>
                             </div>
                             <div>
-                              <span className="text-muted-foreground">Use:</span>{" "}
+                              <span className="text-muted-foreground">用途:</span>{" "}
                               <span>{formatValue(fabric.useCase)}</span>
                             </div>
                             <div>
-                              <span className="text-muted-foreground">Lead:</span>{" "}
+                              <span className="text-muted-foreground">納期:</span>{" "}
                               <span>{formatValue(fabric.leadTimeRange)}</span>
                             </div>
                           </div>
                           <div className="mt-2 text-sm text-muted-foreground">
-                            <span className="font-medium">Finish:</span> {formatValue(fabric.finishFunction)}
+                            <span className="font-medium">仕上げ:</span> {formatValue(fabric.finishFunction)}
                           </div>
                           {fabric.tags && fabric.tags.length > 0 && (
                             <div className="flex gap-1 mt-2 flex-wrap">

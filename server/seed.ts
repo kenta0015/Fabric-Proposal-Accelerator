@@ -1,6 +1,8 @@
+import "dotenv/config";
 import { db } from "./db";
 import { fabrics } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
+import { FIXED_FABRIC_DATA } from "./fixedFabricData";
 
 const suppliers = ["Supplier A", "Supplier B", "Supplier C"];
 
@@ -156,51 +158,58 @@ function generateTagNote(tags: string[]): string {
   return "";
 }
 
+/**
+ * P2-2: 固定100件のデータを投入
+ * 配分方針（P2-1_DISTRIBUTION_PLAN.md）に基づいた固定データを使用
+ */
 async function seed() {
   console.log("Checking existing fabric count...");
   const existing = await db.select({ count: sql<number>`count(*)` }).from(fabrics);
   const count = Number(existing[0]?.count || 0);
   
-  if (count >= 50) {
+  const forceSeed = process.env.FORCE_SEED === "1" || process.env.FORCE_SEED === "true";
+  if (count >= 100 && !forceSeed) {
     console.log(`Database already has ${count} fabrics. Skipping seed.`);
+    console.log("To re-apply fixed data (e.g. after data changes), run: FORCE_SEED=1 npx tsx server/seed.ts");
     return;
   }
 
-  console.log("Seeding fabric catalog...");
+  console.log("Seeding fabric catalog with fixed 100 items...");
   
-  const fabricsToInsert = [];
-  let skuCounter = 1;
-
-  for (const supplier of suppliers) {
-    const prefix = supplier.split(" ")[1];
-    const fabricCount = Math.floor(Math.random() * 15) + 25;
-    
-    for (let i = 0; i < fabricCount; i++) {
-      const sku = `${prefix}-${String(skuCounter).padStart(4, "0")}`;
-      // P1-5検証用: 特定のSKUで空タグや少ないタグを生成
-      const tags = getTagsForVerification(sku);
-      
-      fabricsToInsert.push({
-        supplier,
-        supplierSku: sku,
-        composition: randomItem(compositions),
-        weightGsmRange: generateWeight(),
-        widthCmRange: generateWidth(),
-        finishFunction: randomItem(finishFunctions),
-        useCase: randomItem(useCases),
-        priceRange: randomItem(priceRanges),
-        leadTimeRange: randomItem(leadTimeRanges),
-        notes: generateNotes(),
-        tags,
-        tagNote: generateTagNote(tags),
-      });
-      
-      skuCounter++;
+  // P2-2a: 固定データ（JSON/TS配列）で100件を定義
+  // P2-2b: 全レコードに必須フィールドが入るようにチェック（空欄を作らない）
+  // P2-2c: tagsは最大5、TagNoteは短文、Notesは必要時のみで統一
+  
+  // 既存のデータを削除（クリーンアップ）
+  if (count > 0 || forceSeed) {
+    console.log(`Clearing existing ${count} fabrics...`);
+    await db.delete(fabrics);
+  }
+  
+  // 固定100件のデータを投入
+  await db.insert(fabrics).values(FIXED_FABRIC_DATA);
+  console.log(`Inserted ${FIXED_FABRIC_DATA.length} fixed fabrics into the catalog.`);
+  
+  // 検証: 必須フィールドのチェック
+  const validationErrors: string[] = [];
+  for (let i = 0; i < FIXED_FABRIC_DATA.length; i++) {
+    const fabric = FIXED_FABRIC_DATA[i];
+    if (!fabric.supplier || !fabric.supplierSku || !fabric.composition || 
+        !fabric.weightGsmRange || !fabric.widthCmRange || !fabric.finishFunction ||
+        !fabric.useCase || !fabric.priceRange || !fabric.leadTimeRange || !fabric.notes) {
+      validationErrors.push(`Fabric ${i + 1} (${fabric.supplierSku}) has missing required fields`);
+    }
+    if (fabric.tags.length > 5) {
+      validationErrors.push(`Fabric ${i + 1} (${fabric.supplierSku}) has more than 5 tags`);
     }
   }
-
-  await db.insert(fabrics).values(fabricsToInsert);
-  console.log(`Inserted ${fabricsToInsert.length} fabrics into the catalog.`);
+  
+  if (validationErrors.length > 0) {
+    console.warn("Validation warnings:");
+    validationErrors.forEach(err => console.warn(`  - ${err}`));
+  } else {
+    console.log("✓ All fabrics validated: required fields present, tags <= 5");
+  }
 }
 
 // P1-5検証用: テストデータのみ追加（既存データを保持）

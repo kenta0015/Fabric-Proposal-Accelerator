@@ -25,6 +25,7 @@ import {
 import { saveFlowState, loadFlowState, clearFlowState } from "@/lib/flowStore";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatValue } from "@/lib/formatUtils";
+import { ProposalSpecNote } from "@/components/ProposalSpecNote";
 import { normalizeTag } from "@shared/tags";
 import type {
   FabricProposalOutput,
@@ -135,8 +136,8 @@ export default function GeneratePage() {
 
     if (!state.customerRequest || (!hasOverrideData && !hasCatalogData)) {
       toast({
-        title: "Missing data",
-        description: "Please complete the previous steps first.",
+        title: "データがありません",
+        description: "先のステップを完了してください。",
         variant: "destructive",
       });
       setLocation("/new");
@@ -264,12 +265,12 @@ export default function GeneratePage() {
       setSelectedCandidateRefs(refsToSave);
 
       toast({
-        title: data.cached ? "Retrieved from cache" : "Proposal generated",
+        title: data.cached ? "キャッシュから取得しました" : "提案を生成しました",
         description: data.cached
-          ? "Using cached result for this input."
+          ? "同じ入力のキャッシュ結果を使用しています。"
           : data.used_fallback
-            ? "Proposal generated using fallback template (LLM unavailable)."
-            : "Your fabric proposal has been generated successfully.",
+            ? "LLMが利用できないためフォールバックテンプレートで生成しました。"
+            : "生地提案の生成が完了しました。",
         variant: data.used_fallback ? "default" : "default",
       });
     },
@@ -308,7 +309,7 @@ export default function GeneratePage() {
       setGenerateError(message);
       setUsedFallback(false);
       toast({
-        title: "Generation failed",
+        title: "生成に失敗しました",
         description: message,
         variant: "destructive",
       });
@@ -328,8 +329,8 @@ export default function GeneratePage() {
   const handleSavePack = async () => {
     if (!structuredOutput || !customerRequest) {
       toast({
-        title: "Cannot save",
-        description: "Please generate a proposal first.",
+        title: "保存できません",
+        description: "先に提案を生成してください。",
         variant: "destructive",
       });
       return;
@@ -352,15 +353,15 @@ export default function GeneratePage() {
       clearFlowState();
 
       toast({
-        title: "Pack saved",
-        description: "Your proposal pack has been saved successfully.",
+        title: "保存しました",
+        description: "提案パックを保存しました。",
       });
 
       setLocation(`/packs/${pack.id}`);
     } catch (error) {
       toast({
-        title: "Save failed",
-        description: error instanceof Error ? error.message : "Could not save pack.",
+        title: "保存に失敗しました",
+        description: error instanceof Error ? error.message : "パックを保存できませんでした。",
         variant: "destructive",
       });
     } finally {
@@ -375,8 +376,8 @@ export default function GeneratePage() {
     const ok = await copyToClipboard(textToCopy);
     if (!ok) {
       toast({
-        title: "Copy failed",
-        description: "Clipboard is not available in this environment. Please copy manually.",
+        title: "コピーに失敗しました",
+        description: "クリップボードが使えません。手動でコピーしてください。",
         variant: "destructive",
       });
       return;
@@ -392,8 +393,8 @@ export default function GeneratePage() {
     const ok = await copyToClipboard(JSON.stringify(structuredOutput, null, 2));
     if (!ok) {
       toast({
-        title: "Copy failed",
-        description: "Clipboard is not available in this environment. Please copy manually.",
+        title: "コピーに失敗しました",
+        description: "クリップボードが使えません。手動でコピーしてください。",
         variant: "destructive",
       });
       return;
@@ -408,7 +409,7 @@ export default function GeneratePage() {
       const ok = await copyToClipboard(text);
       if (!ok) {
         toast({
-          title: "Copy failed",
+          title: "コピーに失敗しました",
           description: "Clipboard is not available in this environment. Please copy manually.",
           variant: "destructive",
         });
@@ -446,8 +447,8 @@ export default function GeneratePage() {
                   <Sparkles className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-semibold tracking-tight">Generate Proposal</h1>
-                  <p className="text-xs text-muted-foreground">Step 3: Review and save</p>
+                  <h1 className="text-xl font-semibold tracking-tight">提案を生成</h1>
+                  <p className="text-xs text-muted-foreground">Step 3: 確認して保存</p>
                 </div>
               </div>
             </div>
@@ -461,12 +462,12 @@ export default function GeneratePage() {
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Generating...
+                    生成中...
                   </>
                 ) : (
                   <>
                     <Sparkles className="mr-2 h-4 w-4" />
-                    {structuredOutput ? "Regenerate" : "Generate"}
+                    {structuredOutput ? "再生成" : "生成"}
                   </>
                 )}
               </Button>
@@ -478,12 +479,12 @@ export default function GeneratePage() {
                 {isSaving ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
+                    保存中...
                   </>
                 ) : (
                   <>
                     <Save className="mr-2 h-4 w-4" />
-                    Save Pack
+                    パックを保存
                   </>
                 )}
               </Button>
@@ -497,13 +498,13 @@ export default function GeneratePage() {
           <Card className="p-12 mb-6">
             <div className="flex flex-col items-center justify-center text-center">
               <Sparkles className="h-12 w-12 text-muted-foreground/30 mb-4" />
-              <h3 className="text-lg font-medium mb-2">Ready to generate</h3>
+              <h3 className="text-lg font-medium mb-2">生成の準備ができました</h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Click Generate to create a proposal for{" "}
+                選択した
                 {useOverrideJson
                   ? selectedCandidateRefs.length
                   : fetchedFabrics?.length || selectedFabricIds.length}{" "}
-                selected candidates
+                件の候補で提案を生成します
               </p>
               <Button
                 onClick={handleGenerate}
@@ -511,7 +512,7 @@ export default function GeneratePage() {
                 data-testid="button-generate-initial"
               >
                 <Sparkles className="mr-2 h-4 w-4" />
-                Generate Proposal
+                提案を生成
               </Button>
             </div>
           </Card>
@@ -521,8 +522,8 @@ export default function GeneratePage() {
           <Card className="p-12 mb-6">
             <div className="flex flex-col items-center justify-center text-center">
               <Loader2 className="h-12 w-12 animate-spin text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">Loading fabrics...</h3>
-              <p className="text-sm text-muted-foreground">Fetching selected fabrics from catalog</p>
+              <h3 className="text-lg font-medium mb-2">生地を読み込み中...</h3>
+              <p className="text-sm text-muted-foreground">選択した生地をカタログから取得しています</p>
             </div>
           </Card>
         )}
@@ -531,8 +532,8 @@ export default function GeneratePage() {
           <Card className="p-12 mb-6">
             <div className="flex flex-col items-center justify-center text-center">
               <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-              <h3 className="text-lg font-medium mb-2">Generating proposal...</h3>
-              <p className="text-sm text-muted-foreground">This may take 30-60 seconds</p>
+              <h3 className="text-lg font-medium mb-2">提案を生成中...</h3>
+              <p className="text-sm text-muted-foreground">30〜60秒ほどかかります</p>
             </div>
           </Card>
         )}
@@ -540,7 +541,7 @@ export default function GeneratePage() {
         {generateError && !isLoading && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Generation failed</AlertTitle>
+            <AlertTitle>生成に失敗しました</AlertTitle>
             <AlertDescription className="mt-2">
               <p className="mb-3">{generateError}</p>
               <Button
@@ -550,7 +551,7 @@ export default function GeneratePage() {
                 data-testid="button-retry-generate"
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
-                Retry
+                再試行
               </Button>
             </AlertDescription>
           </Alert>
@@ -560,11 +561,10 @@ export default function GeneratePage() {
           <Alert className="mb-6 border-yellow-500/50 bg-yellow-500/10">
             <AlertTriangle className="h-4 w-4 text-yellow-600" />
             <AlertTitle className="text-yellow-800 dark:text-yellow-200">
-              Fallback template used
+              フォールバックテンプレートが使用されました
             </AlertTitle>
             <AlertDescription className="text-yellow-700 dark:text-yellow-300">
-              The proposal was generated using a fallback template because the AI model was
-              unavailable. Please review the content carefully and edit as needed.
+              AIモデルが利用できないためフォールバックテンプレートで生成しました。内容を確認のうえ必要に応じて編集してください。
             </AlertDescription>
           </Alert>
         )}
@@ -572,9 +572,11 @@ export default function GeneratePage() {
         {structuredOutput && !isLoading && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="space-y-6">
+              {/* P3-2a / P3-2c: 不明・要確認の仕様と編集可能の注記 */}
+              <ProposalSpecNote />
               <Card className="overflow-hidden">
                 <div className="p-4 border-b bg-card flex items-center justify-between">
-                  <h2 className="font-medium">Candidate Selection</h2>
+                  <h2 className="font-medium">候補一覧</h2>
                   <Button
                     variant="outline"
                     size="sm"
@@ -584,12 +586,12 @@ export default function GeneratePage() {
                     {copiedSections["candidates"] ? (
                       <>
                         <Check className="h-4 w-4 mr-1" />
-                        Copied
+                        コピーしました
                       </>
                     ) : (
                       <>
                         <Copy className="h-4 w-4 mr-1" />
-                        Copy
+                        コピー
                       </>
                     )}
                   </Button>
@@ -613,7 +615,7 @@ export default function GeneratePage() {
 
               <Card className="overflow-hidden">
                 <div className="p-4 border-b bg-card flex items-center justify-between">
-                  <h2 className="font-medium">Comparison Table</h2>
+                  <h2 className="font-medium">比較表</h2>
                   <Button
                     variant="outline"
                     size="sm"
@@ -623,12 +625,12 @@ export default function GeneratePage() {
                     {copiedSections["comparison"] ? (
                       <>
                         <Check className="h-4 w-4 mr-1" />
-                        Copied
+                        コピーしました
                       </>
                     ) : (
                       <>
                         <Copy className="h-4 w-4 mr-1" />
-                        Copy
+                        コピー
                       </>
                     )}
                   </Button>
@@ -637,11 +639,11 @@ export default function GeneratePage() {
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50">
                       <tr>
-                        <th className="text-left px-4 py-3 font-medium">Candidate</th>
-                        <th className="text-left px-4 py-3 font-medium">Use Match</th>
-                        <th className="text-left px-4 py-3 font-medium">Differentiation</th>
-                        <th className="text-left px-4 py-3 font-medium">Price Position</th>
-                        <th className="text-left px-4 py-3 font-medium">Cautions</th>
+                        <th className="text-left px-4 py-3 font-medium">候補</th>
+                        <th className="text-left px-4 py-3 font-medium">用途一致</th>
+                        <th className="text-left px-4 py-3 font-medium">差別化</th>
+                        <th className="text-left px-4 py-3 font-medium">価格ポジション</th>
+                        <th className="text-left px-4 py-3 font-medium">注意点</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -683,7 +685,7 @@ export default function GeneratePage() {
 
               <Card className="overflow-hidden">
                 <div className="p-4 border-b bg-card flex items-center justify-between">
-                  <h2 className="font-medium">Proposal Reasons (Preview)</h2>
+                  <h2 className="font-medium">提案理由（プレビュー）</h2>
                   <Button
                     variant="outline"
                     size="sm"
@@ -693,12 +695,12 @@ export default function GeneratePage() {
                     {copiedSections["reasons"] ? (
                       <>
                         <Check className="h-4 w-4 mr-1" />
-                        Copied
+                        コピーしました
                       </>
                     ) : (
                       <>
                         <Copy className="h-4 w-4 mr-1" />
-                        Copy
+                        コピー
                       </>
                     )}
                   </Button>
@@ -718,7 +720,7 @@ export default function GeneratePage() {
                         <div className="mt-2 flex flex-wrap gap-1">
                           {reason.needs_sample_check.map((item, j) => (
                             <Badge key={j} variant="outline" className="text-xs">
-                              Check: {item}
+                              要確認: {item}
                             </Badge>
                           ))}
                         </div>
@@ -739,7 +741,7 @@ export default function GeneratePage() {
                           data-testid="tab-text-output"
                         >
                           <AlignLeft className="h-4 w-4 mr-2" />
-                          Text Output
+                          テキスト出力
                         </TabsTrigger>
                         <TabsTrigger
                           value="json"
@@ -747,7 +749,7 @@ export default function GeneratePage() {
                           data-testid="tab-structured-json"
                         >
                           <FileJson className="h-4 w-4 mr-2" />
-                          Structured JSON
+                          JSON
                         </TabsTrigger>
                       </TabsList>
                     </div>
@@ -765,12 +767,12 @@ export default function GeneratePage() {
                           {copiedText ? (
                             <>
                               <Check className="h-4 w-4 mr-1" />
-                              Copied
+                              コピーしました
                             </>
                           ) : (
                             <>
                               <Copy className="h-4 w-4 mr-1" />
-                              Copy All
+                              すべてコピー
                             </>
                           )}
                         </Button>
@@ -781,7 +783,7 @@ export default function GeneratePage() {
                           data-testid="button-toggle-edit"
                         >
                           <Edit3 className="h-4 w-4 mr-1" />
-                          {isEditing ? "Preview" : "Edit"}
+                          {isEditing ? "プレビュー" : "編集"}
                         </Button>
                       </div>
                       {isEditing ? (
@@ -816,12 +818,12 @@ export default function GeneratePage() {
                         {copiedJson ? (
                           <>
                             <Check className="h-4 w-4 mr-1" />
-                            Copied
+                            コピーしました
                           </>
                         ) : (
                           <>
                             <Copy className="h-4 w-4 mr-1" />
-                            Copy JSON
+                            JSONをコピー
                           </>
                         )}
                       </Button>
@@ -838,11 +840,11 @@ export default function GeneratePage() {
             </div>
 
             <Card className="p-6 overflow-hidden">
-              <h3 className="font-medium mb-4">Edit Structured Fields</h3>
+              <h3 className="font-medium mb-4">構造化フィールドを編集</h3>
               <div className="space-y-6 max-h-[600px] overflow-y-auto">
                 <div>
                   <h4 className="text-sm font-medium text-muted-foreground mb-3">
-                    Selected Candidates
+                    選択した候補
                   </h4>
                   {structuredOutput.selected_candidates.map((candidate, i) => (
                     <div key={i} className="p-3 border rounded-lg mb-2">
@@ -864,7 +866,7 @@ export default function GeneratePage() {
                             selected_candidates: newCandidates,
                           });
                         }}
-                        placeholder="One-liner description"
+                        placeholder="一行説明"
                         className="text-sm"
                         data-testid={`input-one-liner-${i}`}
                       />
@@ -889,7 +891,7 @@ export default function GeneratePage() {
                           nextReasons[i] = { ...nextReasons[i], use_match_line: e.target.value };
                           updateStructuredOutput({ ...structuredOutput, proposal_reasons: nextReasons });
                         }}
-                        placeholder="Use match line"
+                        placeholder="用途一致の説明"
                         className="text-sm mb-2"
                         data-testid={`input-reason-use-${i}`}
                       />
@@ -904,7 +906,7 @@ export default function GeneratePage() {
                           };
                           updateStructuredOutput({ ...structuredOutput, proposal_reasons: nextReasons });
                         }}
-                        placeholder="Differentiation line"
+                        placeholder="差別化の説明"
                         className="text-sm mb-2"
                         data-testid={`input-reason-diff-${i}`}
                       />
@@ -919,7 +921,7 @@ export default function GeneratePage() {
                           };
                           updateStructuredOutput({ ...structuredOutput, proposal_reasons: nextReasons });
                         }}
-                        placeholder="Price and cautions line"
+                        placeholder="価格・注意点の説明"
                         className="text-sm"
                         data-testid={`input-reason-price-${i}`}
                       />
@@ -929,7 +931,7 @@ export default function GeneratePage() {
 
                 <div>
                   <h4 className="text-sm font-medium text-muted-foreground mb-3">
-                    Chat Proposal Lines
+                    チャット提案文
                   </h4>
                   {structuredOutput.chat_proposal.lines.map((line, i) => (
                     <Input
@@ -943,7 +945,7 @@ export default function GeneratePage() {
                           chat_proposal: { lines: newLines },
                         });
                       }}
-                      placeholder={`Line ${i + 1}`}
+                      placeholder={`行 ${i + 1}`}
                       className="text-sm mb-2"
                       data-testid={`input-chat-line-${i}`}
                     />
@@ -952,13 +954,13 @@ export default function GeneratePage() {
 
                 <div>
                   <h4 className="text-sm font-medium text-muted-foreground mb-3">
-                    Proposal Email (Japanese)
+                    提案メール（日本語）
                   </h4>
 
                   <div className="space-y-3">
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">
-                        Subject Candidates
+                        件名候補
                       </label>
                       {structuredOutput.proposal_email?.email_subject_candidates?.map(
                         (subject, i) => (
@@ -978,7 +980,7 @@ export default function GeneratePage() {
                                 },
                               });
                             }}
-                            placeholder={`Subject option ${i + 1}`}
+                            placeholder={`件名候補 ${i + 1}`}
                             className="text-sm mb-2"
                             data-testid={`input-email-subject-${i}`}
                           />
@@ -987,7 +989,7 @@ export default function GeneratePage() {
                     </div>
 
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">Email Body</label>
+                      <label className="text-xs text-muted-foreground mb-1 block">本文</label>
                       <Textarea
                         value={structuredOutput.proposal_email?.email_body || ""}
                         onChange={(e) => {
@@ -999,14 +1001,14 @@ export default function GeneratePage() {
                             },
                           });
                         }}
-                        placeholder="Email body in Japanese"
+                        placeholder="メール本文（日本語）"
                         className="text-sm min-h-[150px]"
                         data-testid="input-email-body"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">Next Actions</label>
+                      <label className="text-xs text-muted-foreground mb-1 block">次のアクション</label>
                       {structuredOutput.proposal_email?.email_next_actions?.map((action, i) => (
                         <Input
                           key={i}
@@ -1024,7 +1026,7 @@ export default function GeneratePage() {
                               },
                             });
                           }}
-                          placeholder={`Next action ${i + 1}`}
+                          placeholder={`次のアクション ${i + 1}`}
                           className="text-sm mb-2"
                           data-testid={`input-email-action-${i}`}
                         />

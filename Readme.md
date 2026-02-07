@@ -63,6 +63,36 @@ The app uses a 5-screen wizard flow:
 - **No guarantees on pricing/timing**: Only ranges and positioning allowed
 - **Dual storage**: Both structuredOutput (for future edits) and renderedTextFinal (user's final edited version) are saved
 
+### AI Output Rules (Prohibitions — 事故防止)
+The following rules are enforced in prompts and validation so that generated proposals stay safe and non-committal:
+
+- **No hallucination (P3-3a)**  
+  Do not assert any processing, function, finish, or texture that is not explicitly present in the source fabric/search data. Unstated information must be treated as "不明" or "要確認".
+
+- **No price certainty (P3-3b)**  
+  Do not state specific prices. Only price ranges and relative positioning (e.g. 低価格帯 / 中価格帯) are allowed. No concrete numbers beyond what the data provides.
+
+- **No quality or effect guarantees (P3-3c)**  
+  Do not assert quality guarantees, performance guarantees, or definitive effects. Use confirmation wording (要確認 / 要サンプル確認) instead of guarantees.
+
+- **No long-form text (P3-3d)**  
+  Keep outputs short. Focus on the three axes (用途・価格・差別化). Avoid long paragraphs or speculative elaboration.
+
+- **No blocking on AI failure (P3-3e)**  
+  If both LLM calls fail or validation fails after retry, the server uses a deterministic fallback (`generateFallbackOutput()`) so the UI always receives valid output. The flow never stops with a dead error.
+
+### Stored Data and Logging Policy (P3-4)
+Minimal policy for what we persist and what we do not:
+
+- **What is saved (P3-4a)**  
+  When a user saves a Proposal Pack, we store: selected candidate IDs (references into the search results), the full structured generation result (comparison, reasons, email, etc.), and the user’s edited final text (`renderedTextFinal`). No raw LLM request/response logs or prompt text are persisted.
+
+- **No PII or real supplier data (P3-4b)**  
+  The app is designed for anonymous demos. Do not store personal information or real supplier names/identifiers in saved packs or logs. Supplier labels in outputs are anonymized (Supplier A/B/C). Keeping data anonymous avoids privacy and business sensitivity issues.
+
+- **Future improvement (P3-4c)**  
+  We do not implement evaluation or feedback collection in this version. The README and data model leave room to add metrics or feedback later (e.g. thumbs up/down, edit diffs) for improving prompts and quality—without changing the current minimal logging.
+
 ## External Dependencies
 
 ### AI Services

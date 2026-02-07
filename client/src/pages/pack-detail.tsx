@@ -4,9 +4,22 @@ import { useRoute, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, ArrowLeft, Copy, Check, Loader2, Calendar, Package } from "lucide-react";
+import { Sparkles, ArrowLeft, Copy, Check, Loader2, Calendar, Package, FileText } from "lucide-react";
 import { normalizeTag } from "@shared/tags";
-import type { ProposalPack, CustomerRequest, FabricProposalOutput } from "@shared/schema";
+import { ProposalSpecNote } from "@/components/ProposalSpecNote";
+import type { ProposalPack, CustomerRequest, FabricProposalOutput, SearchResult } from "@shared/schema";
+
+/** P3-1c: 欠損値は「不明」で表示する */
+function displayValue(val: string | undefined | null): string {
+  if (val == null) return "不明";
+  const s = String(val).trim();
+  return s === "" ? "不明" : s;
+}
+
+function displayTags(tags: string[] | undefined | null): string {
+  if (!Array.isArray(tags) || tags.length === 0) return "不明";
+  return tags.map((t) => normalizeTag(t)).join(", ");
+}
 
 export default function PackDetailPage() {
   const [, params] = useRoute("/packs/:id");
@@ -46,16 +59,16 @@ export default function PackDetailPage() {
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
               </Link>
-              <h1 className="text-xl font-semibold">Pack not found</h1>
+              <h1 className="text-xl font-semibold">パックが見つかりません</h1>
             </div>
           </div>
         </header>
         <main className="max-w-[1200px] mx-auto px-4 md:px-6 lg:px-8 py-12">
           <Card className="p-12 text-center">
             <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground/30" />
-            <p className="text-muted-foreground">This proposal pack could not be found.</p>
+            <p className="text-muted-foreground">この提案パックは見つかりませんでした。</p>
             <Link href="/">
-              <Button className="mt-6">Back to Dashboard</Button>
+              <Button className="mt-6">ダッシュボードへ戻る</Button>
             </Link>
           </Card>
         </main>
@@ -65,6 +78,8 @@ export default function PackDetailPage() {
 
   const customerRequest = pack.customerRequest as CustomerRequest;
   const structuredOutput = pack.structuredOutput as FabricProposalOutput;
+  /** P3-1a: 参照した候補レコード（3〜5件）を表示 */
+  const referenceRecords = (Array.isArray(pack.searchResults) ? pack.searchResults : []) as SearchResult[];
 
   return (
     <div className="min-h-screen bg-background">
@@ -98,20 +113,70 @@ export default function PackDetailPage() {
         <Card className="p-4">
           <div className="flex items-center gap-4 flex-wrap">
             {customerRequest?.item_use && (
-              <Badge variant="secondary">Use: {customerRequest.item_use}</Badge>
+              <Badge variant="secondary">用途: {customerRequest.item_use}</Badge>
             )}
             {customerRequest?.budget_range && (
-              <Badge variant="secondary">Budget: {customerRequest.budget_range}</Badge>
+              <Badge variant="secondary">予算帯: {customerRequest.budget_range}</Badge>
             )}
             {customerRequest?.lead_time_need && (
-              <Badge variant="secondary">Lead Time: {customerRequest.lead_time_need}</Badge>
+              <Badge variant="secondary">納期: {customerRequest.lead_time_need}</Badge>
+            )}
+          </div>
+        </Card>
+
+        {/* P3-2a / P3-2c: 不明・要確認の仕様と編集可能の注記 */}
+        <ProposalSpecNote />
+
+        {/* P3-1a / P3-1b: 参照した候補レコードを生成結果と同じ画面で表示 */}
+        <Card className="overflow-hidden">
+          <div className="p-4 border-b bg-card flex items-center justify-between">
+            <h2 className="font-medium flex items-center gap-2">
+              <FileText className="h-4 w-4 text-muted-foreground" />
+              参照した候補レコード（3〜5件）
+            </h2>
+          </div>
+          <div className="p-4">
+            {referenceRecords.length === 0 ? (
+              <p className="text-sm text-muted-foreground">参照した候補レコードは保存されていません。</p>
+            ) : (
+              <div className="space-y-4">
+                {referenceRecords.map((rec, idx) => (
+                  <div key={idx} className="border rounded-lg p-4 space-y-2">
+                    <div className="font-mono text-sm font-medium pb-2 border-b">
+                      {displayValue(rec.supplier)} / {displayValue(rec.supplier_sku)}
+                    </div>
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                      <dt className="text-muted-foreground">素材</dt>
+                      <dd>{displayValue(rec.composition)}</dd>
+                      <dt className="text-muted-foreground">重量</dt>
+                      <dd>{displayValue(rec.weight_gsm_range)}</dd>
+                      <dt className="text-muted-foreground">幅</dt>
+                      <dd>{displayValue(rec.width_cm_range)}</dd>
+                      <dt className="text-muted-foreground">仕上げ</dt>
+                      <dd>{displayValue(rec.finish_function)}</dd>
+                      <dt className="text-muted-foreground">用途</dt>
+                      <dd>{displayValue(rec.use_case)}</dd>
+                      <dt className="text-muted-foreground">価格帯</dt>
+                      <dd>{displayValue(rec.price_range)}</dd>
+                      <dt className="text-muted-foreground">納期</dt>
+                      <dd>{displayValue(rec.lead_time_range)}</dd>
+                      <dt className="text-muted-foreground">備考</dt>
+                      <dd>{displayValue(rec.notes)}</dd>
+                      <dt className="text-muted-foreground">タグ</dt>
+                      <dd>{displayTags(rec.tags)}</dd>
+                      <dt className="text-muted-foreground">タグ補足</dt>
+                      <dd>{displayValue(rec.tag_note)}</dd>
+                    </dl>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </Card>
 
         <Card className="overflow-hidden">
           <div className="p-4 border-b bg-card flex items-center justify-between">
-            <h2 className="font-medium">Candidate Selection</h2>
+            <h2 className="font-medium">候補一覧</h2>
             <Button
               variant="outline"
               size="sm"
@@ -121,12 +186,12 @@ export default function PackDetailPage() {
               {copiedSections["candidates"] ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Copied
+                  コピーしました
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy
+                  コピー
                 </>
               )}
             </Button>
@@ -150,7 +215,7 @@ export default function PackDetailPage() {
 
         <Card className="overflow-hidden">
           <div className="p-4 border-b bg-card flex items-center justify-between">
-            <h2 className="font-medium">Comparison Table</h2>
+            <h2 className="font-medium">比較表</h2>
             <Button
               variant="outline"
               size="sm"
@@ -160,12 +225,12 @@ export default function PackDetailPage() {
               {copiedSections["comparison"] ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Copied
+                  コピーしました
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy
+                  コピー
                 </>
               )}
             </Button>
@@ -174,11 +239,11 @@ export default function PackDetailPage() {
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium">Candidate</th>
-                  <th className="text-left px-4 py-3 font-medium">Use Match</th>
-                  <th className="text-left px-4 py-3 font-medium">Differentiation</th>
-                  <th className="text-left px-4 py-3 font-medium">Price Position</th>
-                  <th className="text-left px-4 py-3 font-medium">Cautions</th>
+                  <th className="text-left px-4 py-3 font-medium">候補</th>
+                  <th className="text-left px-4 py-3 font-medium">用途一致</th>
+                  <th className="text-left px-4 py-3 font-medium">差別化</th>
+                  <th className="text-left px-4 py-3 font-medium">価格ポジション</th>
+                  <th className="text-left px-4 py-3 font-medium">注意点</th>
                 </tr>
               </thead>
               <tbody>
@@ -216,7 +281,7 @@ export default function PackDetailPage() {
 
         <Card className="overflow-hidden">
           <div className="p-4 border-b bg-card flex items-center justify-between">
-            <h2 className="font-medium">Proposal Reasons</h2>
+            <h2 className="font-medium">提案理由</h2>
             <Button
               variant="outline"
               size="sm"
@@ -226,12 +291,12 @@ export default function PackDetailPage() {
               {copiedSections["reasons"] ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Copied
+                  コピーしました
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy
+                  コピー
                 </>
               )}
             </Button>
@@ -250,7 +315,7 @@ export default function PackDetailPage() {
                 {reason.needs_sample_check && reason.needs_sample_check.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {reason.needs_sample_check.map((item, j) => (
-                      <Badge key={j} variant="outline" className="text-xs">Check: {item}</Badge>
+                      <Badge key={j} variant="outline" className="text-xs">要確認: {item}</Badge>
                     ))}
                   </div>
                 )}
@@ -261,7 +326,7 @@ export default function PackDetailPage() {
 
         <Card className="overflow-hidden">
           <div className="p-4 border-b bg-card flex items-center justify-between">
-            <h2 className="font-medium">Chat Proposal</h2>
+            <h2 className="font-medium">チャット提案</h2>
             <Button
               variant="outline"
               size="sm"
@@ -271,12 +336,12 @@ export default function PackDetailPage() {
               {copiedSections["chat"] ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Copied
+                  コピーしました
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy
+                  コピー
                 </>
               )}
             </Button>
@@ -292,7 +357,7 @@ export default function PackDetailPage() {
 
         <Card className="overflow-hidden">
           <div className="p-4 border-b bg-card flex items-center justify-between">
-            <h2 className="font-medium">Proposal Email</h2>
+            <h2 className="font-medium">提案メール</h2>
             <Button
               variant="outline"
               size="sm"
@@ -302,12 +367,12 @@ export default function PackDetailPage() {
               {copiedSections["email"] ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Copied
+                  コピーしました
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy
+                  コピー
                 </>
               )}
             </Button>
@@ -316,7 +381,7 @@ export default function PackDetailPage() {
             {structuredOutput.proposal_email && (
               <>
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-2">Subject Candidates</h4>
+                  <h4 className="text-xs font-medium text-muted-foreground mb-2">件名候補</h4>
                   <div className="space-y-1">
                     {structuredOutput.proposal_email.email_subject_candidates.map((subject, i) => (
                       <div key={i} className="p-2 bg-muted/30 rounded text-sm">{subject}</div>
@@ -324,14 +389,14 @@ export default function PackDetailPage() {
                   </div>
                 </div>
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-2">Email Body</h4>
+                  <h4 className="text-xs font-medium text-muted-foreground mb-2">本文</h4>
                   <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed p-3 bg-muted/30 rounded" data-testid="text-email-body">
                     {structuredOutput.proposal_email.email_body}
                   </pre>
                 </div>
                 {structuredOutput.proposal_email.email_next_actions && structuredOutput.proposal_email.email_next_actions.length > 0 && (
                   <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-2">Next Actions</h4>
+                    <h4 className="text-xs font-medium text-muted-foreground mb-2">次のアクション</h4>
                     <ul className="space-y-1">
                       {structuredOutput.proposal_email.email_next_actions.map((action, i) => (
                         <li key={i} className="text-sm flex items-center gap-2">
@@ -358,7 +423,7 @@ function formatCandidates(output: FabricProposalOutput): string {
 
 function formatComparison(output: FabricProposalOutput): string {
   return output.comparison_table.map(r => 
-    `${r.candidate.supplier}/${r.candidate.supplier_sku} | ${r.use_match} | ${r.differentiation.tags.join(",")} | ${r.price_position} | ${r.cautions}`
+    `${r.candidate.supplier}/${r.candidate.supplier_sku} | ${r.use_match} | ${(r.differentiation.tags || []).join(",")} | ${r.price_position} | ${r.cautions}`
   ).join("\n");
 }
 

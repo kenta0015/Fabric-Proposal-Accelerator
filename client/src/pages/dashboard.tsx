@@ -26,13 +26,13 @@ export default function Dashboard() {
               </div>
               <div>
                 <h1 className="text-xl font-semibold tracking-tight">Fabric Proposal Assistant</h1>
-                <p className="text-xs text-muted-foreground">Internal sales tool</p>
+                <p className="text-xs text-muted-foreground">社内営業ツール</p>
               </div>
             </div>
             <Link href="/new" onClick={handleNewProposal}>
               <Button data-testid="button-new-proposal">
                 <Plus className="h-4 w-4 mr-2" />
-                New Proposal
+                新規提案
               </Button>
             </Link>
           </div>
@@ -41,8 +41,8 @@ export default function Dashboard() {
 
       <main className="max-w-[1200px] mx-auto px-4 md:px-6 lg:px-8 py-6">
         <div className="mb-6">
-          <h2 className="text-lg font-medium">Proposal Packs</h2>
-          <p className="text-sm text-muted-foreground">Your saved fabric proposals</p>
+          <h2 className="text-lg font-medium">提案パック</h2>
+          <p className="text-sm text-muted-foreground">保存した生地提案一覧</p>
         </div>
 
         {isLoading ? (
@@ -98,14 +98,14 @@ export default function Dashboard() {
           <Card className="p-12">
             <div className="flex flex-col items-center justify-center text-center">
               <Package className="h-12 w-12 text-muted-foreground/30 mb-4" />
-              <h3 className="text-lg font-medium mb-2">No proposal packs yet</h3>
+              <h3 className="text-lg font-medium mb-2">提案パックがありません</h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Create your first fabric proposal to get started
+                最初の生地提案を作成して始めましょう
               </p>
               <Link href="/new" onClick={handleNewProposal}>
                 <Button data-testid="button-new-proposal-empty">
                   <Plus className="h-4 w-4 mr-2" />
-                  New Proposal
+                  新規提案
                 </Button>
               </Link>
             </div>

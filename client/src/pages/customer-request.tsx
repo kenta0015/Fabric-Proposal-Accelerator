@@ -9,32 +9,93 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ArrowRight, ArrowLeft, Upload, ChevronDown, ChevronUp, FileJson } from "lucide-react";
 import { saveFlowState, loadFlowState, type InitialFilters } from "@/lib/flowStore";
 import { SearchResultSchema, type SearchResult, type CustomerRequest } from "@shared/schema";
+import { TagPicker } from "@/components/TagPicker";
+import { TAG_LABEL_TO_VALUE } from "@shared/tags";
 import { Link } from "wouter";
 
 const formSchema = z.object({
-  brand_image: z.string().min(1, "Brand image is required"),
-  item_use: z.string().min(1, "Item use is required"),
-  budget_range: z.string().min(1, "Budget range is required"),
-  priorities: z.string().min(1, "At least one priority is required"),
-  ng_conditions: z.string(),
-  lead_time_need: z.string().min(1, "Lead time need is required"),
+  brand_image: z.string().min(1, "ブランドイメージを入力してください"),
+  item_use: z.string(),
+  budget_range: z.string(),
+  lead_time_need: z.string(),
   notes: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
+const USE_CASE_OPTIONS = [
+  "Casual wear",
+  "Business casual",
+  "Sportswear",
+  "Outerwear",
+  "Formal wear",
+  "Loungewear",
+  "Workwear",
+  "Kids wear",
+  "Uniforms",
+  "Home textiles",
+] as const;
+
+const PRICE_RANGE_OPTIONS = ["Budget", "Mid-range", "Premium", "Luxury"] as const;
+
+const LEAD_TIME_RANGE_OPTIONS = [
+  "2-3 weeks",
+  "3-4 weeks",
+  "4-6 weeks",
+  "6-8 weeks",
+  "8-12 weeks",
+] as const;
+
 // マッピング関数：Customer Request の入力値を検索フィルタに変換
-function mapToInitialFilters(values: FormValues): InitialFilters {
+function mapToInitialFilters(
+  values: FormValues,
+  opts?: {
+    useCaseCategory?: string;
+    priceRangeCategory?: string;
+    leadTimeCategory?: string;
+    prioritiesTags?: string[];
+  },
+): InitialFilters {
   const filters: InitialFilters = {};
 
+  // まずはドロップダウンで選ばれたカテゴリをそのまま使う
+  if (opts?.useCaseCategory && USE_CASE_OPTIONS.includes(opts.useCaseCategory as (typeof USE_CASE_OPTIONS)[number])) {
+    filters.useCase = opts.useCaseCategory;
+  }
+
+  if (
+    opts?.priceRangeCategory &&
+    PRICE_RANGE_OPTIONS.includes(opts.priceRangeCategory as (typeof PRICE_RANGE_OPTIONS)[number])
+  ) {
+    filters.priceRange = opts.priceRangeCategory;
+  }
+
+  if (
+    opts?.leadTimeCategory &&
+    LEAD_TIME_RANGE_OPTIONS.includes(opts.leadTimeCategory as (typeof LEAD_TIME_RANGE_OPTIONS)[number])
+  ) {
+    filters.leadTimeRange = opts.leadTimeCategory;
+  }
+
+  // Priorities（ラベル）→ 内部値に変換して initialFilters.tags に渡す（候補絞り込み用）
+  if (opts?.prioritiesTags && opts.prioritiesTags.length > 0) {
+    const internalValues = opts.prioritiesTags
+      .map((label) => TAG_LABEL_TO_VALUE[label])
+      .filter(Boolean);
+    if (internalValues.length > 0) {
+      filters.tags = internalValues;
+    }
+  }
+
   // 用途 → useCase（データベースの値にマッピング）
-  // データベースの値: "Casual wear", "Business casual", "Sportswear", "Outerwear", 
+  // データベースの値: "Casual wear", "Business casual", "Sportswear", "Outerwear",
   // "Formal wear", "Loungewear", "Workwear", "Kids wear", "Uniforms", "Home textiles"
-  if (values.item_use) {
+  if (!filters.useCase && values.item_use) {
     const itemUseLower = values.item_use.toLowerCase();
     // 一般的な用途名をデータベースの値にマッピング
     if (itemUseLower.includes("jacket") || itemUseLower.includes("coat") || itemUseLower.includes("アウター") || itemUseLower.includes("outer")) {
@@ -53,14 +114,11 @@ function mapToInitialFilters(values: FormValues): InitialFilters {
       filters.useCase = "Kids wear";
     } else if (itemUseLower.includes("home") || itemUseLower.includes("ホーム") || itemUseLower.includes("textile")) {
       filters.useCase = "Home textiles";
-    } else {
-      // マッピングできない場合は、そのまま使用（部分一致検索で探す）
-      filters.useCase = values.item_use;
     }
   }
 
   // 予算 → priceRange（ざっくりマッピング）
-  if (values.budget_range) {
+  if (!filters.priceRange && values.budget_range) {
     const budgetLower = values.budget_range.toLowerCase();
     // 数値や範囲をざっくり判定
     if (budgetLower.includes("budget") || budgetLower.includes("low") || budgetLower.includes("安") || budgetLower.includes("500") || budgetLower.includes("600")) {
@@ -76,7 +134,7 @@ function mapToInitialFilters(values: FormValues): InitialFilters {
 
   // 納期 → leadTimeRange（データベースの値に合わせてマッピング）
   // データベースの値: "2-3 weeks", "3-4 weeks", "4-6 weeks", "6-8 weeks", "8-12 weeks"
-  if (values.lead_time_need) {
+  if (!filters.leadTimeRange && values.lead_time_need) {
     const leadTimeLower = values.lead_time_need.toLowerCase();
     // 週数や期間をざっくり判定してデータベースの値にマッピング
     // より具体的な条件を先にチェック（"4 weeks" は "4-6 weeks" にマッピング）
@@ -93,10 +151,10 @@ function mapToInitialFilters(values: FormValues): InitialFilters {
     } else if (leadTimeLower.includes("9") || leadTimeLower.includes("10") || leadTimeLower.includes("12") || leadTimeLower.includes("長") || leadTimeLower.includes("long") || leadTimeLower.includes("8-12")) {
       filters.leadTimeRange = "8-12 weeks";
     }
-    }
-
-    return filters;
   }
+
+  return filters;
+}
 
 export default function CustomerRequestPage() {
   const [, setLocation] = useLocation();
@@ -105,6 +163,12 @@ export default function CustomerRequestPage() {
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [useOverrideJson, setUseOverrideJson] = useState(false);
+  const [useCaseCategory, setUseCaseCategory] = useState<string>("");
+  const [priceRangeCategory, setPriceRangeCategory] = useState<string>("");
+  const [leadTimeCategory, setLeadTimeCategory] = useState<string>("");
+  const [prioritiesTags, setPrioritiesTags] = useState<string[]>([]);
+  const [ngConditionsTags, setNgConditionsTags] = useState<string[]>([]);
+  const [prioritiesError, setPrioritiesError] = useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -112,8 +176,6 @@ export default function CustomerRequestPage() {
       brand_image: "",
       item_use: "",
       budget_range: "",
-      priorities: "",
-      ng_conditions: "",
       lead_time_need: "",
       notes: "",
     },
@@ -126,11 +188,22 @@ export default function CustomerRequestPage() {
         brand_image: state.customerRequest.brand_image || "",
         item_use: state.customerRequest.item_use || "",
         budget_range: state.customerRequest.budget_range || "",
-        priorities: state.customerRequest.priorities?.join(", ") || "",
-        ng_conditions: state.customerRequest.ng_conditions?.join(", ") || "",
         lead_time_need: state.customerRequest.lead_time_need || "",
         notes: state.customerRequest.notes || "",
       });
+      setPrioritiesTags(state.customerRequest.priorities || []);
+      setNgConditionsTags(state.customerRequest.ng_conditions || []);
+    }
+    if (state.initialFilters) {
+      if (state.initialFilters.useCase) {
+        setUseCaseCategory(state.initialFilters.useCase);
+      }
+      if (state.initialFilters.priceRange) {
+        setPriceRangeCategory(state.initialFilters.priceRange);
+      }
+      if (state.initialFilters.leadTimeRange) {
+        setLeadTimeCategory(state.initialFilters.leadTimeRange);
+      }
     }
     if (state.useOverrideJson && state.searchResults && state.searchResults.length > 0) {
       setSearchResultsJson(JSON.stringify(state.searchResults, null, 2));
@@ -165,6 +238,28 @@ export default function CustomerRequestPage() {
   };
 
   const handleSubmit = (values: FormValues) => {
+    setPrioritiesError(null);
+    // 用途・予算・納期：テキスト or ドロップダウンどちらか必須
+    const itemUseOk = (values.item_use?.trim() || "").length > 0 || useCaseCategory.length > 0;
+    const budgetOk = (values.budget_range?.trim() || "").length > 0 || priceRangeCategory.length > 0;
+    const leadTimeOk = (values.lead_time_need?.trim() || "").length > 0 || leadTimeCategory.length > 0;
+    if (!itemUseOk) {
+      form.setError("item_use", { message: "カテゴリを選ぶか、テキストを入力してください" });
+      return;
+    }
+    if (!budgetOk) {
+      form.setError("budget_range", { message: "カテゴリを選ぶか、テキストを入力してください" });
+      return;
+    }
+    if (!leadTimeOk) {
+      form.setError("lead_time_need", { message: "カテゴリを選ぶか、テキストを入力してください" });
+      return;
+    }
+    if (prioritiesTags.length === 0) {
+      setPrioritiesError("1つ以上選択してください");
+      return;
+    }
+
     let searchResults: SearchResult[] = [];
     
     if (useOverrideJson && searchResultsJson.trim()) {
@@ -182,16 +277,20 @@ export default function CustomerRequestPage() {
 
     const customerRequest: CustomerRequest = {
       brand_image: values.brand_image,
-      item_use: values.item_use,
-      budget_range: values.budget_range,
-      priorities: values.priorities.split(",").map(s => s.trim()).filter(Boolean),
-      ng_conditions: values.ng_conditions.split(",").map(s => s.trim()).filter(Boolean),
-      lead_time_need: values.lead_time_need,
+      item_use: values.item_use?.trim() || useCaseCategory || "",
+      budget_range: values.budget_range?.trim() || priceRangeCategory || "",
+      priorities: prioritiesTags,
+      ng_conditions: ngConditionsTags,
+      lead_time_need: values.lead_time_need?.trim() || leadTimeCategory || "",
       notes: values.notes || undefined,
     };
 
-    // 初期フィルタをマッピング
-    const initialFilters = mapToInitialFilters(values);
+    const initialFilters = mapToInitialFilters(values, {
+      useCaseCategory,
+      priceRangeCategory,
+      leadTimeCategory,
+      prioritiesTags,
+    });
 
     saveFlowState({
       customerRequest,
@@ -214,20 +313,20 @@ export default function CustomerRequestPage() {
           brand_image: data.customer_request.brand_image || "",
           item_use: data.customer_request.item_use || "",
           budget_range: data.customer_request.budget_range || "",
-          priorities: data.customer_request.priorities?.join(", ") || "",
-          ng_conditions: data.customer_request.ng_conditions?.join(", ") || "",
           lead_time_need: data.customer_request.lead_time_need || "",
           notes: data.customer_request.notes || "",
         });
+        setPrioritiesTags(data.customer_request.priorities || []);
+        setNgConditionsTags(data.customer_request.ng_conditions || []);
       }
       toast({
-        title: "Sample loaded",
-        description: "Sample customer request has been loaded. Proceed to search the fabric catalog.",
+        title: "サンプルを読み込みました",
+        description: "カタログを検索するか、候補を確認してください。",
       });
     } catch {
       toast({
-        title: "Failed to load sample",
-        description: "Could not load sample data.",
+        title: "サンプルの読み込みに失敗しました",
+        description: "データを取得できませんでした。",
         variant: "destructive",
       });
     }
@@ -249,14 +348,14 @@ export default function CustomerRequestPage() {
                   <Sparkles className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-semibold tracking-tight">New Proposal</h1>
-                  <p className="text-xs text-muted-foreground">Step 1: Customer Request</p>
+                  <h1 className="text-xl font-semibold tracking-tight">新規提案</h1>
+                  <p className="text-xs text-muted-foreground">Step 1: お客様のご要望</p>
                 </div>
               </div>
             </div>
             <Button variant="outline" onClick={handleLoadSample} data-testid="button-load-sample">
               <Upload className="h-4 w-4 mr-2" />
-              Load Sample
+              サンプルを読み込む
             </Button>
           </div>
         </div>
@@ -272,10 +371,10 @@ export default function CustomerRequestPage() {
                   name="brand_image"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Brand Image</FormLabel>
+                      <FormLabel>ブランドイメージ</FormLabel>
                       <FormControl>
-                        <Input 
-                          placeholder="e.g., Casual, Premium, Streetwear" 
+                        <Input
+                          placeholder="例：ミニマル、上品、クリーン"
                           {...field}
                           data-testid="input-brand-image"
                         />
@@ -289,16 +388,36 @@ export default function CustomerRequestPage() {
                   name="item_use"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Item Use</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="e.g., T-shirt, Jacket, Dress" 
-                          {...field}
-                          data-testid="input-item-use"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormLabel>用途</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="例：春シャツ、ジャケット、ドレス"
+                        {...field}
+                        data-testid="input-item-use"
+                      />
+                    </FormControl>
+                    <div className="mt-2 space-y-1">
+                      <p className="text-xs text-muted-foreground">検索用カテゴリ（任意）</p>
+                      <Select
+                        value={useCaseCategory}
+                        onValueChange={setUseCaseCategory}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-item-use-category">
+                            <SelectValue placeholder="用途を選択" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {USE_CASE_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>
+                              {opt}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
                   )}
                 />
                 <FormField
@@ -306,16 +425,36 @@ export default function CustomerRequestPage() {
                   name="budget_range"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Budget Range</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="e.g., ¥500-800/m" 
-                          {...field}
-                          data-testid="input-budget-range"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormLabel>予算帯</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="例：Mid、¥500-800/m"
+                        {...field}
+                        data-testid="input-budget-range"
+                      />
+                    </FormControl>
+                    <div className="mt-2 space-y-1">
+                      <p className="text-xs text-muted-foreground">検索用価格帯（任意）</p>
+                      <Select
+                        value={priceRangeCategory}
+                        onValueChange={setPriceRangeCategory}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-budget-range-category">
+                            <SelectValue placeholder="価格帯を選択" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {PRICE_RANGE_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>
+                              {opt}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
                   )}
                 />
                 <FormField
@@ -323,65 +462,78 @@ export default function CustomerRequestPage() {
                   name="lead_time_need"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Lead Time Need</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="e.g., 3-4 weeks" 
-                          {...field}
-                          data-testid="input-lead-time"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormLabel>納期</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="例：3-4 weeks、通常"
+                        {...field}
+                        data-testid="input-lead-time"
+                      />
+                    </FormControl>
+                    <div className="mt-2 space-y-1">
+                      <p className="text-xs text-muted-foreground">検索用納期帯（任意）</p>
+                      <Select
+                        value={leadTimeCategory}
+                        onValueChange={setLeadTimeCategory}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-lead-time-category">
+                            <SelectValue placeholder="納期帯を選択" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {LEAD_TIME_RANGE_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>
+                              {opt}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
                   )}
                 />
               </div>
 
-              <FormField
-                control={form.control}
-                name="priorities"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Priorities (comma-separated)</FormLabel>
-                    <FormControl>
-                      <Input 
-                        placeholder="e.g., softness, durability, eco-friendly" 
-                        {...field}
-                        data-testid="input-priorities"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+              <div className="space-y-1">
+                <TagPicker
+                  value={prioritiesTags}
+                  onChange={(tags) => {
+                    setPrioritiesTags(tags);
+                    setPrioritiesError(null);
+                  }}
+                  label="希望する特性"
+                  placeholder="タグを選択 or 入力してEnter"
+                  required
+                  dataTestId="tag-picker-priorities"
+                />
+                {prioritiesError && (
+                  <p className="text-sm text-destructive" data-testid="error-priorities">
+                    {prioritiesError}
+                  </p>
                 )}
-              />
+              </div>
 
-              <FormField
-                control={form.control}
-                name="ng_conditions"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>NG Conditions (comma-separated, optional)</FormLabel>
-                    <FormControl>
-                      <Input 
-                        placeholder="e.g., no polyester, no synthetic" 
-                        {...field}
-                        data-testid="input-ng-conditions"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="space-y-1">
+                <TagPicker
+                  value={ngConditionsTags}
+                  onChange={setNgConditionsTags}
+                  label="NG条件（任意）"
+                  placeholder="避けたい条件を選択 or 入力してEnter"
+                  dataTestId="tag-picker-ng-conditions"
+                />
+              </div>
 
               <FormField
                 control={form.control}
                 name="notes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notes (optional)</FormLabel>
+                    <FormLabel>備考（任意）</FormLabel>
                     <FormControl>
-                      <Textarea 
-                        placeholder="Any additional notes..." 
+                      <Textarea
+                        placeholder="その他の補足があれば"
                         {...field}
                         data-testid="input-notes"
                       />
@@ -401,7 +553,7 @@ export default function CustomerRequestPage() {
                   >
                     <span className="flex items-center gap-2">
                       <FileJson className="h-4 w-4" />
-                      Advanced: Override search results with JSON
+                      詳細：JSONで検索結果を上書き
                     </span>
                     {advancedOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
@@ -417,7 +569,7 @@ export default function CustomerRequestPage() {
                       data-testid="checkbox-use-override"
                     />
                     <label htmlFor="useOverride" className="text-sm">
-                      Use custom JSON instead of searching the catalog
+                      カタログ検索を使わず、カスタムJSONを使用する
                     </label>
                   </div>
                   {useOverrideJson && (
@@ -448,7 +600,7 @@ export default function CustomerRequestPage() {
 
               <div className="flex justify-end">
                 <Button type="submit" data-testid="button-find-candidates">
-                  {useOverrideJson ? "Review Candidates" : "Search Catalog"}
+                  {useOverrideJson ? "候補を確認" : "カタログを検索"}
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
               </div>
