@@ -4,9 +4,21 @@ import { useRoute, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, ArrowLeft, Copy, Check, Loader2, Calendar, Package, FileText } from "lucide-react";
+import { Sparkles, ArrowLeft, Copy, Check, Loader2, Calendar, Package, FileText, Printer } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { normalizeTag } from "@shared/tags";
 import { ProposalSpecNote } from "@/components/ProposalSpecNote";
+import { formatForDisplay, normalizeWeightGsmRange, normalizeWidthCmRange, normalizeComposition } from "@/lib/formatUtils";
+import { copyToClipboard } from "@/lib/clipboard";
+import {
+  formatCandidates,
+  formatComparison,
+  formatReasons,
+  formatChat,
+  formatEmail,
+  formatProposalMemo,
+  formatFullText,
+} from "@/lib/copyFormats";
 import type { ProposalPack, CustomerRequest, FabricProposalOutput, SearchResult } from "@shared/schema";
 
 /** P3-1c: 欠損値は「不明」で表示する */
@@ -31,13 +43,30 @@ export default function PackDetailPage() {
   });
 
   const [copiedSections, setCopiedSections] = useState<Record<string, boolean>>({});
+  const { toast } = useToast();
 
-  const handleCopy = useCallback(async (key: string, text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedSections(prev => ({ ...prev, [key]: true }));
-    setTimeout(() => {
-      setCopiedSections(prev => ({ ...prev, [key]: false }));
-    }, 2000);
+  const handleCopy = useCallback(
+    async (key: string, text: string) => {
+      const ok = await copyToClipboard(text);
+      if (!ok) {
+        toast({
+          title: "コピーに失敗しました",
+          description: "クリップボードが使えません。手動でコピーしてください。",
+          variant: "destructive",
+        });
+        return;
+      }
+      setCopiedSections((prev) => ({ ...prev, [key]: true }));
+      setTimeout(() => {
+        setCopiedSections((prev) => ({ ...prev, [key]: false }));
+      }, 2000);
+    },
+    [toast],
+  );
+
+  const handlePrint = useCallback(() => {
+    if (typeof window === "undefined") return;
+    window.print();
   }, []);
 
   if (isLoading) {
@@ -83,12 +112,17 @@ export default function PackDetailPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
+      <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50 print-hidden">
         <div className="max-w-[1200px] mx-auto px-4 md:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Link href="/">
-                <Button variant="ghost" size="icon" data-testid="button-back-dashboard">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="print-hidden"
+                  data-testid="button-back-dashboard"
+                >
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
               </Link>
@@ -105,6 +139,16 @@ export default function PackDetailPage() {
                 </div>
               </div>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="print-hidden"
+              onClick={handlePrint}
+              data-testid="button-print-pack"
+            >
+              <Printer className="h-4 w-4 mr-1" />
+              印刷
+            </Button>
           </div>
         </div>
       </header>
@@ -113,13 +157,13 @@ export default function PackDetailPage() {
         <Card className="p-4">
           <div className="flex items-center gap-4 flex-wrap">
             {customerRequest?.item_use && (
-              <Badge variant="secondary">用途: {customerRequest.item_use}</Badge>
+              <Badge variant="secondary">用途: {formatForDisplay(customerRequest.item_use, "use_case")}</Badge>
             )}
             {customerRequest?.budget_range && (
-              <Badge variant="secondary">予算帯: {customerRequest.budget_range}</Badge>
+              <Badge variant="secondary">予算帯: {formatForDisplay(customerRequest.budget_range, "price_range")}</Badge>
             )}
             {customerRequest?.lead_time_need && (
-              <Badge variant="secondary">納期: {customerRequest.lead_time_need}</Badge>
+              <Badge variant="secondary">納期: {formatForDisplay(customerRequest.lead_time_need, "lead_time_range")}</Badge>
             )}
           </div>
         </Card>
@@ -128,12 +172,37 @@ export default function PackDetailPage() {
         <ProposalSpecNote />
 
         {/* P3-1a / P3-1b: 参照した候補レコードを生成結果と同じ画面で表示 */}
-        <Card className="overflow-hidden">
-          <div className="p-4 border-b bg-card flex items-center justify-between">
+        {/* overflow-hidden を付けない: ヘッダー行の「全文コピー」がクリップされないようにする */}
+        <Card>
+          <div className="p-4 border-b bg-card flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-medium flex items-center gap-2">
               <FileText className="h-4 w-4 text-muted-foreground" />
               参照した候補レコード（3〜5件）
             </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              className="print-hidden"
+              onClick={() =>
+                handleCopy(
+                  "full",
+                  pack.renderedTextFinal || formatFullText(structuredOutput),
+                )
+              }
+              data-testid="button-copy-full-pack"
+            >
+              {copiedSections["full"] ? (
+                <>
+                  <Check className="h-4 w-4 mr-1" />
+                  コピーしました
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 mr-1" />
+                  全文コピー
+                </>
+              )}
+            </Button>
           </div>
           <div className="p-4">
             {referenceRecords.length === 0 ? (
@@ -143,23 +212,23 @@ export default function PackDetailPage() {
                 {referenceRecords.map((rec, idx) => (
                   <div key={idx} className="border rounded-lg p-4 space-y-2">
                     <div className="font-mono text-sm font-medium pb-2 border-b">
-                      {displayValue(rec.supplier)} / {displayValue(rec.supplier_sku)}
+                      {formatForDisplay(rec.supplier, "supplier")} / {displayValue(rec.supplier_sku)}
                     </div>
                     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
                       <dt className="text-muted-foreground">素材</dt>
-                      <dd>{displayValue(rec.composition)}</dd>
+                      <dd>{normalizeComposition(rec.composition)}</dd>
                       <dt className="text-muted-foreground">重量</dt>
-                      <dd>{displayValue(rec.weight_gsm_range)}</dd>
+                      <dd>{normalizeWeightGsmRange(rec.weight_gsm_range)}</dd>
                       <dt className="text-muted-foreground">幅</dt>
-                      <dd>{displayValue(rec.width_cm_range)}</dd>
+                      <dd>{normalizeWidthCmRange(rec.width_cm_range)}</dd>
                       <dt className="text-muted-foreground">仕上げ</dt>
                       <dd>{displayValue(rec.finish_function)}</dd>
                       <dt className="text-muted-foreground">用途</dt>
-                      <dd>{displayValue(rec.use_case)}</dd>
+                      <dd>{formatForDisplay(rec.use_case, "use_case")}</dd>
                       <dt className="text-muted-foreground">価格帯</dt>
-                      <dd>{displayValue(rec.price_range)}</dd>
+                      <dd>{formatForDisplay(rec.price_range, "price_range")}</dd>
                       <dt className="text-muted-foreground">納期</dt>
-                      <dd>{displayValue(rec.lead_time_range)}</dd>
+                      <dd>{formatForDisplay(rec.lead_time_range, "lead_time_range")}</dd>
                       <dt className="text-muted-foreground">備考</dt>
                       <dd>{displayValue(rec.notes)}</dd>
                       <dt className="text-muted-foreground">タグ</dt>
@@ -180,6 +249,7 @@ export default function PackDetailPage() {
             <Button
               variant="outline"
               size="sm"
+              className="print-hidden"
               onClick={() => handleCopy("candidates", formatCandidates(structuredOutput))}
               data-testid="button-copy-candidates"
             >
@@ -219,6 +289,7 @@ export default function PackDetailPage() {
             <Button
               variant="outline"
               size="sm"
+              className="print-hidden"
               onClick={() => handleCopy("comparison", formatComparison(structuredOutput))}
               data-testid="button-copy-comparison"
             >
@@ -285,6 +356,7 @@ export default function PackDetailPage() {
             <Button
               variant="outline"
               size="sm"
+              className="print-hidden"
               onClick={() => handleCopy("reasons", formatReasons(structuredOutput))}
               data-testid="button-copy-reasons"
             >
@@ -330,7 +402,8 @@ export default function PackDetailPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleCopy("chat", structuredOutput.chat_proposal.lines.join("\n"))}
+              className="print-hidden"
+              onClick={() => handleCopy("chat", formatChat(structuredOutput))}
               data-testid="button-copy-chat"
             >
               {copiedSections["chat"] ? (
@@ -355,7 +428,41 @@ export default function PackDetailPage() {
           </div>
         </Card>
 
-        <Card className="overflow-hidden">
+        {(structuredOutput.proposal_memo?.length ?? 0) > 0 && (
+          <Card className="overflow-hidden">
+            <div className="p-4 border-b bg-card flex items-center justify-between">
+              <h2 className="font-medium">提案メモ（添付用・箇条書き）</h2>
+              <Button
+                variant="outline"
+                size="sm"
+                className="print-hidden"
+                onClick={() => handleCopy("proposal_memo", formatProposalMemo(structuredOutput))}
+                data-testid="button-copy-proposal-memo"
+              >
+                {copiedSections["proposal_memo"] ? (
+                  <>
+                    <Check className="h-4 w-4 mr-1" />
+                    コピーしました
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 mr-1" />
+                    コピー
+                  </>
+                )}
+              </Button>
+            </div>
+            <div className="p-4">
+              <ul className="space-y-1 text-sm text-muted-foreground list-disc list-inside">
+                {(structuredOutput.proposal_memo || []).map((line, i) => (
+                  <li key={i}>{line.startsWith("・") ? line : `・${line}`}</li>
+                ))}
+              </ul>
+            </div>
+          </Card>
+        )}
+
+        <Card className="overflow-hidden print-page-break">
           <div className="p-4 border-b bg-card flex items-center justify-between">
             <h2 className="font-medium">提案メール</h2>
             <Button
@@ -415,40 +522,3 @@ export default function PackDetailPage() {
   );
 }
 
-function formatCandidates(output: FabricProposalOutput): string {
-  return output.selected_candidates.map(c => 
-    `[${c.set_role}] ${c.candidate.supplier}/${c.candidate.supplier_sku}: ${c.one_liner}`
-  ).join("\n");
-}
-
-function formatComparison(output: FabricProposalOutput): string {
-  return output.comparison_table.map(r => 
-    `${r.candidate.supplier}/${r.candidate.supplier_sku} | ${r.use_match} | ${(r.differentiation.tags || []).join(",")} | ${r.price_position} | ${r.cautions}`
-  ).join("\n");
-}
-
-function formatReasons(output: FabricProposalOutput): string {
-  return output.proposal_reasons.map(r => 
-    `${r.candidate.supplier}/${r.candidate.supplier_sku}:\n- ${r.use_match_line}\n- ${r.differentiation_line}\n- ${r.price_and_caution_line}`
-  ).join("\n\n");
-}
-
-function formatEmail(output: FabricProposalOutput): string {
-  if (!output.proposal_email) return "";
-  const lines: string[] = [];
-  lines.push("件名候補:");
-  for (const subject of output.proposal_email.email_subject_candidates) {
-    lines.push(`  - ${subject}`);
-  }
-  lines.push("");
-  lines.push("本文:");
-  lines.push(output.proposal_email.email_body);
-  if (output.proposal_email.email_next_actions && output.proposal_email.email_next_actions.length > 0) {
-    lines.push("");
-    lines.push("次のアクション:");
-    for (const action of output.proposal_email.email_next_actions) {
-      lines.push(`  - ${action}`);
-    }
-  }
-  return lines.join("\n");
-}

@@ -24,7 +24,15 @@ import {
 } from "lucide-react";
 import { saveFlowState, loadFlowState, clearFlowState } from "@/lib/flowStore";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { formatValue } from "@/lib/formatUtils";
+import { formatValue, formatForDisplay } from "@/lib/formatUtils";
+import {
+  formatCandidates,
+  formatComparison,
+  formatReasons,
+  formatChat,
+  formatEmail,
+  formatProposalMemo,
+} from "@/lib/copyFormats";
 import { ProposalSpecNote } from "@/components/ProposalSpecNote";
 import { normalizeTag } from "@shared/tags";
 import type {
@@ -604,7 +612,7 @@ export default function GeneratePage() {
                           {candidate.set_role}
                         </Badge>
                         <span className="font-mono text-sm">
-                          {candidate.candidate.supplier} / {candidate.candidate.supplier_sku}
+                          {formatForDisplay(candidate.candidate.supplier, "supplier")} / {candidate.candidate.supplier_sku}
                         </span>
                       </div>
                       <p className="text-sm text-muted-foreground">{formatValue(candidate.one_liner, "説明なし")}</p>
@@ -650,7 +658,7 @@ export default function GeneratePage() {
                       {structuredOutput.comparison_table.map((row, i) => (
                         <tr key={i} className="border-t">
                           <td className="px-4 py-3 font-mono text-xs">
-                            {row.candidate.supplier} / {row.candidate.supplier_sku}
+                            {formatForDisplay(row.candidate.supplier, "supplier")} / {row.candidate.supplier_sku}
                           </td>
                           <td className="px-4 py-3">{formatValue(row.use_match)}</td>
                           <td className="px-4 py-3">
@@ -709,7 +717,7 @@ export default function GeneratePage() {
                   {structuredOutput.proposal_reasons.map((reason, i) => (
                     <div key={i} className="p-3 border rounded-lg">
                       <div className="font-mono text-sm mb-2">
-                        {reason.candidate.supplier} / {reason.candidate.supplier_sku}
+                        {formatForDisplay(reason.candidate.supplier, "supplier")} / {reason.candidate.supplier_sku}
                       </div>
                       <ul className="text-sm space-y-1 text-muted-foreground">
                         <li>{formatValue(reason.use_match_line)}</li>
@@ -729,6 +737,41 @@ export default function GeneratePage() {
                   ))}
                 </div>
               </Card>
+
+              {(structuredOutput.proposal_memo?.length ?? 0) > 0 && (
+                <Card className="overflow-hidden">
+                  <div className="p-4 border-b bg-card flex items-center justify-between">
+                    <h2 className="font-medium">提案メモ（添付用・箇条書き）</h2>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        handleCopySection("proposal_memo", formatProposalMemo(structuredOutput))
+                      }
+                      data-testid="button-copy-proposal-memo-generate"
+                    >
+                      {copiedSections["proposal_memo"] ? (
+                        <>
+                          <Check className="h-4 w-4 mr-1" />
+                          コピーしました
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4 mr-1" />
+                          コピー
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <div className="p-4">
+                    <ul className="space-y-1 text-sm text-muted-foreground list-disc list-inside">
+                      {(structuredOutput.proposal_memo || []).map((line, i) => (
+                        <li key={i}>{line.startsWith("・") ? line : `・${line}`}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </Card>
+              )}
 
               <Card className="overflow-hidden">
                 <Tabs defaultValue="text" className="w-full">
@@ -757,7 +800,7 @@ export default function GeneratePage() {
 
                   <TabsContent value="text" className="m-0">
                     <div className="relative p-4">
-                      <div className="flex items-center gap-2 mb-4">
+                      <div className="flex items-center gap-2 mb-4 flex-wrap">
                         <Button
                           variant="outline"
                           size="sm"
@@ -772,9 +815,39 @@ export default function GeneratePage() {
                           ) : (
                             <>
                               <Copy className="h-4 w-4 mr-1" />
-                              すべてコピー
+                              全文コピー
                             </>
                           )}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            handleCopySection("chat", formatChat(structuredOutput))
+                          }
+                          data-testid="button-copy-chat-generate"
+                        >
+                          {copiedSections["chat"] ? (
+                            <Check className="h-4 w-4 mr-1" />
+                          ) : (
+                            <Copy className="h-4 w-4 mr-1" />
+                          )}
+                          チャット
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            handleCopySection("email", formatEmail(structuredOutput))
+                          }
+                          data-testid="button-copy-email-generate"
+                        >
+                          {copiedSections["email"] ? (
+                            <Check className="h-4 w-4 mr-1" />
+                          ) : (
+                            <Copy className="h-4 w-4 mr-1" />
+                          )}
+                          メール
                         </Button>
                         <Button
                           variant="outline"
@@ -853,7 +926,7 @@ export default function GeneratePage() {
                           {candidate.set_role}
                         </span>
                         <span className="text-sm font-mono">
-                          {candidate.candidate.supplier} / {candidate.candidate.supplier_sku}
+                          {formatForDisplay(candidate.candidate.supplier, "supplier")} / {candidate.candidate.supplier_sku}
                         </span>
                       </div>
                       <Input
@@ -881,7 +954,7 @@ export default function GeneratePage() {
                   {structuredOutput.proposal_reasons.map((reason, i) => (
                     <div key={i} className="p-3 border rounded-lg mb-2">
                       <div className="text-sm font-mono mb-2">
-                        {reason.candidate.supplier} / {reason.candidate.supplier_sku}
+                        {formatForDisplay(reason.candidate.supplier, "supplier")} / {reason.candidate.supplier_sku}
                       </div>
 
                       <Input
@@ -1043,30 +1116,3 @@ export default function GeneratePage() {
   );
 }
 
-function formatCandidates(output: FabricProposalOutput): string {
-  return (output.selected_candidates || [])
-    .map(
-      (c) => `[${c.set_role}] ${c.candidate.supplier}/${c.candidate.supplier_sku}: ${c.one_liner}`,
-    )
-    .join("\n");
-}
-
-function formatComparison(output: FabricProposalOutput): string {
-  return (output.comparison_table || [])
-    .map(
-      (r) =>
-        `${r.candidate.supplier}/${r.candidate.supplier_sku} | ${r.use_match} | ${r.differentiation.tags.join(
-          ",",
-        )} | ${r.price_position} | ${r.cautions}`,
-    )
-    .join("\n");
-}
-
-function formatReasons(output: FabricProposalOutput): string {
-  return (output.proposal_reasons || [])
-    .map(
-      (r) =>
-        `${r.candidate.supplier}/${r.candidate.supplier_sku}:\n- ${r.use_match_line}\n- ${r.differentiation_line}\n- ${r.price_and_caution_line}`,
-    )
-    .join("\n\n");
-}

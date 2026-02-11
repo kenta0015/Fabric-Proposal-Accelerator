@@ -126,3 +126,9 @@
 {"location":"queryClient.ts:throwIfResNotOk","message":"Checking response status","data":{"status":200,"ok":true,"url":"http://0.0.0.0:5001/api/packs"},"timestamp":1769218993764,"sessionId":"debug-session","runId":"run1","hypothesisId":"B"}
 {"location":"queryClient.ts:throwIfResNotOk","message":"Checking response status","data":{"status":200,"ok":true,"url":"http://0.0.0.0:5001/api/packs"},"timestamp":1769218995015,"sessionId":"debug-session","runId":"run1","hypothesisId":"B"}
 {"location":"queryClient.ts:throwIfResNotOk","message":"Checking response status","data":{"status":200,"ok":true,"url":"http://localhost:5001/api/packs"},"timestamp":1769219170165,"sessionId":"debug-session","runId":"run1","hypothesisId":"B"}
+{"location":"routes.ts:/api/generate:entry","message":"POST /api/generate called","data":{"hasBody":true},"timestamp":1770272456952,"sessionId":"debug-session","runId":"run1","hypothesisId":"C"}
+{"location":"generate.ts:generateProposal:entry","message":"generateProposal called","data":{"hasInput":true},"timestamp":1770272456955,"sessionId":"debug-session","runId":"run1","hypothesisId":"D"}
+{"location":"routes.ts:/api/generate:success","message":"Generate proposal succeeded","data":{"hasResult":true},"timestamp":1770272482987,"sessionId":"debug-session","runId":"run1","hypothesisId":"C"}
+{"location":"routes.ts:/api/generate:entry","message":"POST /api/generate called","data":{"hasBody":true},"timestamp":1770273451579,"sessionId":"debug-session","runId":"run1","hypothesisId":"C"}
+{"location":"generate.ts:generateProposal:entry","message":"generateProposal called","data":{"hasInput":true},"timestamp":1770273451581,"sessionId":"debug-session","runId":"run1","hypothesisId":"D"}
+{"location":"routes.ts:/api/generate:success","message":"Generate proposal succeeded","data":{"hasResult":true},"timestamp":1770273472203,"sessionId":"debug-session","runId":"run1","hypothesisId":"C"}

@@ -430,6 +430,12 @@ function validateJapaneseFields(output: FabricProposalOutput): string[] {
     errors.push("proposal_email is missing");
   }
 
+  if (Array.isArray(output.proposal_memo)) {
+    output.proposal_memo.forEach((line, i) => {
+      requireJapanese(line, `proposal_memo[${i}]`);
+    });
+  }
+
   return errors;
 }
 
@@ -715,6 +721,9 @@ function sanitizeOutputForNg2(
           drop_reason: sanitizeJapaneseField(dc.drop_reason, 90),
         }))
       : output.dropped_candidates,
+    proposal_memo: Array.isArray(output.proposal_memo)
+      ? output.proposal_memo.map((s) => sanitizeJapaneseField(s, 100))
+      : output.proposal_memo,
   };
 }
 
@@ -781,6 +790,10 @@ function validateNoAsciiInJapaneseFields(output: FabricProposalOutput): string[]
     check(dc.drop_reason, `dropped_candidates[${i}].drop_reason`);
   });
 
+  output.proposal_memo?.forEach((line, i) => {
+    check(line, `proposal_memo[${i}]`);
+  });
+
   return errors;
 }
 
@@ -789,6 +802,22 @@ function sanitizeRenderedTextForNg2(renderedText: string): string {
   // We only enforce NG2 on structured output fields; still, we convert ASCII to fullwidth
   // to avoid leaking ASCII in the UI text rendering.
   return toFullWidthAscii(renderedText);
+}
+
+/** P4-1: 提案メモが無い・短い場合に比較表・理由から箇条書きを生成する */
+function deriveProposalMemo(output: FabricProposalOutput): string[] {
+  const lines: string[] = [];
+  const candidates = output.selected_candidates || [];
+  const candidateList = candidates
+    .map((c) => `${c.candidate.supplier}/${c.candidate.supplier_sku}`)
+    .join("、");
+  lines.push(`候補${candidates.length}件：${candidateList}`);
+  for (const sc of candidates) {
+    const one = (sc.one_liner || "").trim();
+    lines.push(one ? `・${one}` : `・${sc.candidate.supplier}/${sc.candidate.supplier_sku}（要確認）`);
+  }
+  lines.push("価格帯・納期は要確認のうえ、サンプルでご検討ください。");
+  return lines.slice(0, 10).map((s) => s.substring(0, 100));
 }
 
 function renderOutput(output: FabricProposalOutput): string {
@@ -865,6 +894,16 @@ function renderOutput(output: FabricProposalOutput): string {
         lines.push(`  - ${action}`);
       }
     }
+  }
+  lines.push("");
+
+  const proposalMemo =
+    output.proposal_memo && output.proposal_memo.length >= 3
+      ? output.proposal_memo
+      : deriveProposalMemo(output);
+  lines.push("【提案メモ（添付用・箇条書き）】");
+  for (const line of proposalMemo) {
+    lines.push(line.startsWith("・") ? line : `・${line}`);
   }
   lines.push("");
 
@@ -1000,6 +1039,15 @@ ${selectedResults.map((sr) => `・${sr.supplier}/${sr.supplier_sku}`).join("\n")
     ),
   };
 
+  const proposal_memo: string[] = [
+    `候補${candidateCount}件：${candidateList}`,
+    ...selectedResults.map(
+      (sr) =>
+        `・${sr.supplier}/${sr.supplier_sku}：用途${sr.use_case}／${mapPriceRangeToJapanese(sr.price_range)}（要確認）`,
+    ),
+    "価格帯・納期は要確認のうえ、サンプルでご検討ください。",
+  ].slice(0, 10);
+
   return {
     selected_candidates,
     comparison_table,
@@ -1007,6 +1055,7 @@ ${selectedResults.map((sr) => `・${sr.supplier}/${sr.supplier_sku}`).join("\n")
     chat_proposal,
     proposal_email,
     dropped_candidates: [],
+    proposal_memo,
   };
 }
 
@@ -1181,6 +1230,11 @@ export async function generateProposal(
     console.log(
       "Used deterministic template fallback - output generated from input data without LLM",
     );
+  }
+
+  // P4-1: 提案メモが無い・短い場合は比較表・理由から箇条書きを生成
+  if (!output.proposal_memo || output.proposal_memo.length < 3) {
+    output.proposal_memo = deriveProposalMemo(output);
   }
 
   // LLMが返さなかった候補を補完する

@@ -49,6 +49,13 @@ export const DroppedCandidateSchema = z.object({
   drop_reason: z.string().min(1).max(90),
 });
 
+/** 添付用・メール用の提案メモ（箇条書き）。0〜10行、各100文字以内。不足時はサーバで補完。 */
+export const ProposalMemoSchema = z
+  .array(z.string().min(1).max(100))
+  .min(0)
+  .max(10)
+  .optional();
+
 export const FabricProposalOutputSchema = z.object({
   selected_candidates: z.array(SelectedCandidateSchema).min(3).max(5),
   comparison_table: z.array(ComparisonRowSchema).min(3).max(5),
@@ -56,6 +63,8 @@ export const FabricProposalOutputSchema = z.object({
   chat_proposal: ChatProposalSchema,
   proposal_email: ProposalEmailSchema,
   dropped_candidates: z.array(DroppedCandidateSchema).max(3).optional(),
+  /** P4-1: 添付用「提案メモ（箇条書き）」 */
+  proposal_memo: ProposalMemoSchema,
 });
 
 export const CustomerRequestSchema = z.object({

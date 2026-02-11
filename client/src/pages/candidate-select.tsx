@@ -12,23 +12,51 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ArrowLeft, ArrowRight, Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Info, GripVertical } from "lucide-react";
 import { saveFlowState, loadFlowState } from "@/lib/flowStore";
-import { formatValue } from "@/lib/formatUtils";
+import { formatValue, formatForDisplay, normalizeWeightGsmRange, normalizeWidthCmRange, normalizeComposition } from "@/lib/formatUtils";
+import {
+  USE_CASE_LABELS,
+  PRICE_RANGE_LABELS,
+  LEAD_TIME_LABELS,
+  SUPPLIER_LABELS,
+} from "@shared/displayLabels";
 import type { CandidateRef, SearchResult, Fabric } from "@shared/schema";
 
-const PRICE_RANGES = ["Budget", "Mid-range", "Premium", "Luxury"];
-const LEAD_TIME_RANGES = ["2-3 weeks", "3-4 weeks", "4-6 weeks", "6-8 weeks", "8-12 weeks"];
-const SUPPLIERS = ["Supplier A", "Supplier B", "Supplier C"];
-const USE_CASES = [
-  "Casual wear",
-  "Business casual",
-  "Sportswear",
-  "Outerwear",
-  "Formal wear",
-  "Loungewear",
-  "Workwear",
-  "Kids wear",
-  "Uniforms",
-  "Home textiles",
+/** 用途（内部値=英語、表示=日本語） */
+const USE_CASES: { value: string; label: string }[] = [
+  { value: "Casual wear", label: USE_CASE_LABELS["Casual wear"] ?? "Casual wear" },
+  { value: "Business casual", label: USE_CASE_LABELS["Business casual"] ?? "Business casual" },
+  { value: "Sportswear", label: USE_CASE_LABELS["Sportswear"] ?? "Sportswear" },
+  { value: "Outerwear", label: USE_CASE_LABELS["Outerwear"] ?? "Outerwear" },
+  { value: "Formal wear", label: USE_CASE_LABELS["Formal wear"] ?? "Formal wear" },
+  { value: "Loungewear", label: USE_CASE_LABELS["Loungewear"] ?? "Loungewear" },
+  { value: "Workwear", label: USE_CASE_LABELS["Workwear"] ?? "Workwear" },
+  { value: "Kids wear", label: USE_CASE_LABELS["Kids wear"] ?? "Kids wear" },
+  { value: "Uniforms", label: USE_CASE_LABELS["Uniforms"] ?? "Uniforms" },
+  { value: "Home textiles", label: USE_CASE_LABELS["Home textiles"] ?? "Home textiles" },
+];
+
+/** 価格帯（内部値=英語、表示=日本語） */
+const PRICE_RANGES: { value: string; label: string }[] = [
+  { value: "Budget", label: PRICE_RANGE_LABELS["Budget"] ?? "Budget" },
+  { value: "Mid-range", label: PRICE_RANGE_LABELS["Mid-range"] ?? "Mid-range" },
+  { value: "Premium", label: PRICE_RANGE_LABELS["Premium"] ?? "Premium" },
+  { value: "Luxury", label: PRICE_RANGE_LABELS["Luxury"] ?? "Luxury" },
+];
+
+/** 納期（内部値=英語、表示=日本語） */
+const LEAD_TIME_RANGES: { value: string; label: string }[] = [
+  { value: "2-3 weeks", label: LEAD_TIME_LABELS["2-3 weeks"] ?? "2-3 weeks" },
+  { value: "3-4 weeks", label: LEAD_TIME_LABELS["3-4 weeks"] ?? "3-4 weeks" },
+  { value: "4-6 weeks", label: LEAD_TIME_LABELS["4-6 weeks"] ?? "4-6 weeks" },
+  { value: "6-8 weeks", label: LEAD_TIME_LABELS["6-8 weeks"] ?? "6-8 weeks" },
+  { value: "8-12 weeks", label: LEAD_TIME_LABELS["8-12 weeks"] ?? "8-12 weeks" },
+];
+
+/** サプライヤー（内部値=英語、表示=日本語） */
+const SUPPLIERS: { value: string; label: string }[] = [
+  { value: "Supplier A", label: SUPPLIER_LABELS["Supplier A"] ?? "Supplier A" },
+  { value: "Supplier B", label: SUPPLIER_LABELS["Supplier B"] ?? "Supplier B" },
+  { value: "Supplier C", label: SUPPLIER_LABELS["Supplier C"] ?? "Supplier C" },
 ];
 
 const PAGE_SIZE = 15;
@@ -90,11 +118,11 @@ export default function CandidateSelectPage() {
       } else if (state.customerRequest && !initialFiltersApplied) {
         // フォールバック: 初期フィルタがない場合は従来の方法で useCase を設定
         const itemUse = state.customerRequest.item_use?.toLowerCase() || "";
-        const matchingUseCase = USE_CASES.find(uc => 
-          itemUse.includes(uc.toLowerCase().split(" ")[0])
+        const matchingUseCase = USE_CASES.find((uc) =>
+          itemUse.includes(uc.value.toLowerCase().split(" ")[0]),
         );
         if (matchingUseCase) {
-          setUseCaseFilter(matchingUseCase);
+          setUseCaseFilter(matchingUseCase.value);
         }
         setInitialFiltersApplied(true);
       }
@@ -534,7 +562,7 @@ export default function CandidateSelectPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
-                          <Badge variant="outline">{result.supplier}</Badge>
+                          <Badge variant="outline">{formatForDisplay(result.supplier, "supplier")}</Badge>
                           <span className="font-medium">{result.supplier_sku}</span>
                           {isSelected && (
                             <Badge variant="default" className="bg-primary">
@@ -545,19 +573,19 @@ export default function CandidateSelectPage() {
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                           <div>
                             <span className="text-muted-foreground">素材:</span>{" "}
-                            <span>{formatValue(result.composition)}</span>
+                            <span>{normalizeComposition(result.composition)}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">平米重量:</span>{" "}
-                            <span>{formatValue(result.weight_gsm_range)}</span>
+                            <span>{normalizeWeightGsmRange(result.weight_gsm_range)}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">幅:</span>{" "}
-                            <span>{formatValue(result.width_cm_range)}</span>
+                            <span>{normalizeWidthCmRange(result.width_cm_range)}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">価格帯:</span>{" "}
-                            <span>{formatValue(result.price_range)}</span>
+                            <span>{formatForDisplay(result.price_range, "price_range")}</span>
                           </div>
                         </div>
                         <div className="flex gap-1 mt-2 flex-wrap">
@@ -603,16 +631,16 @@ export default function CandidateSelectPage() {
                     <SelectTrigger className="w-[140px]" data-testid="select-use-case">
                       <Filter className="h-4 w-4 mr-2" />
                       <SelectValue placeholder="用途">
-                        {useCaseFilter || "用途"}
+                        {useCaseFilter ? (USE_CASES.find((uc) => uc.value === useCaseFilter)?.label ?? useCaseFilter) : "用途"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">すべて</SelectItem>
                       {USE_CASES.map((uc) => (
-                        <SelectItem key={uc} value={uc}>{uc}</SelectItem>
+                        <SelectItem key={uc.value} value={uc.value}>{uc.label}</SelectItem>
                       ))}
                       {/* 初期フィルタのuseCaseがUSE_CASESにない場合、追加で表示 */}
-                      {useCaseFilter && !USE_CASES.includes(useCaseFilter) && (
+                      {useCaseFilter && !USE_CASES.some((uc) => uc.value === useCaseFilter) && (
                         <SelectItem key={useCaseFilter} value={useCaseFilter}>{useCaseFilter}</SelectItem>
                       )}
                     </SelectContent>
@@ -621,13 +649,13 @@ export default function CandidateSelectPage() {
                   <Select value={priceRangeFilter || "all"} onValueChange={(v) => { setPriceRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-price-range">
                       <SelectValue placeholder="価格帯">
-                        {priceRangeFilter || "価格帯"}
+                        {priceRangeFilter ? (PRICE_RANGES.find((pr) => pr.value === priceRangeFilter)?.label ?? priceRangeFilter) : "価格帯"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">すべて</SelectItem>
                       {PRICE_RANGES.map((pr) => (
-                        <SelectItem key={pr} value={pr}>{pr}</SelectItem>
+                        <SelectItem key={pr.value} value={pr.value}>{pr.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -635,25 +663,27 @@ export default function CandidateSelectPage() {
                   <Select value={leadTimeRangeFilter || "all"} onValueChange={(v) => { setLeadTimeRangeFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-lead-time-range">
                       <SelectValue placeholder="納期">
-                        {leadTimeRangeFilter || "納期"}
+                        {leadTimeRangeFilter ? (LEAD_TIME_RANGES.find((lt) => lt.value === leadTimeRangeFilter)?.label ?? leadTimeRangeFilter) : "納期"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">すべて</SelectItem>
                       {LEAD_TIME_RANGES.map((lt) => (
-                        <SelectItem key={lt} value={lt}>{lt}</SelectItem>
+                        <SelectItem key={lt.value} value={lt.value}>{lt.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   
                   <Select value={supplierFilter} onValueChange={(v) => { setSupplierFilter(v === "all" ? "" : v); setOffset(0); }}>
                     <SelectTrigger className="w-[130px]" data-testid="select-supplier">
-                      <SelectValue placeholder="サプライヤ" />
+                      <SelectValue placeholder="サプライヤー">
+                        {supplierFilter ? (SUPPLIERS.find((s) => s.value === supplierFilter)?.label ?? supplierFilter) : "サプライヤー"}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">すべて</SelectItem>
                       {SUPPLIERS.map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                        <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -750,7 +780,7 @@ export default function CandidateSelectPage() {
                   </span>
                   {!isLoading && total > 0 && (
                     <span className="text-xs">
-                      Select 3-5 candidates to proceed (maximum 5)
+                      3〜5件を選択して次へ（最大5件）
                     </span>
                   )}
                 </div>
@@ -765,7 +795,7 @@ export default function CandidateSelectPage() {
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <span>Page {currentPage} of {totalPages}</span>
+                    <span>ページ {currentPage} / {totalPages}</span>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -824,9 +854,9 @@ export default function CandidateSelectPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-2 flex-wrap">
-                            <Badge variant="outline">{fabric.supplier}</Badge>
+                            <Badge variant="outline">{formatForDisplay(fabric.supplier, "supplier")}</Badge>
                             <span className="font-medium">{fabric.supplierSku}</span>
-                            <Badge variant="secondary">{fabric.priceRange}</Badge>
+                            <Badge variant="secondary">{formatForDisplay(fabric.priceRange, "price_range")}</Badge>
                             {isSelected && (
                               <Badge variant="default" className="bg-primary">
                                 選択 #{selectionIndex}
@@ -836,23 +866,23 @@ export default function CandidateSelectPage() {
                           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
                             <div>
                               <span className="text-muted-foreground">素材:</span>{" "}
-                              <span>{formatValue(fabric.composition)}</span>
+                              <span>{normalizeComposition(fabric.composition)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">平米重量:</span>{" "}
-                              <span>{formatValue(fabric.weightGsmRange)}</span>
+                              <span>{normalizeWeightGsmRange(fabric.weightGsmRange)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">幅:</span>{" "}
-                              <span>{formatValue(fabric.widthCmRange)}</span>
+                              <span>{normalizeWidthCmRange(fabric.widthCmRange)}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">用途:</span>{" "}
-                              <span>{formatValue(fabric.useCase)}</span>
+                              <span>{formatForDisplay(fabric.useCase, "use_case")}</span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">納期:</span>{" "}
-                              <span>{formatValue(fabric.leadTimeRange)}</span>
+                              <span>{formatForDisplay(fabric.leadTimeRange, "lead_time_range")}</span>
                             </div>
                           </div>
                           <div className="mt-2 text-sm text-muted-foreground">

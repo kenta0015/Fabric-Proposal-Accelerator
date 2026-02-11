@@ -16,6 +16,11 @@ import { saveFlowState, loadFlowState, type InitialFilters } from "@/lib/flowSto
 import { SearchResultSchema, type SearchResult, type CustomerRequest } from "@shared/schema";
 import { TagPicker } from "@/components/TagPicker";
 import { TAG_LABEL_TO_VALUE } from "@shared/tags";
+import {
+  USE_CASE_LABELS,
+  PRICE_RANGE_LABELS,
+  LEAD_TIME_LABELS,
+} from "@shared/displayLabels";
 import { Link } from "wouter";
 
 const formSchema = z.object({
@@ -28,28 +33,36 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-const USE_CASE_OPTIONS = [
-  "Casual wear",
-  "Business casual",
-  "Sportswear",
-  "Outerwear",
-  "Formal wear",
-  "Loungewear",
-  "Workwear",
-  "Kids wear",
-  "Uniforms",
-  "Home textiles",
-] as const;
+/** 用途オプション（内部値=英語、表示=日本語） */
+const USE_CASE_OPTIONS: { value: string; label: string }[] = [
+  { value: "Casual wear", label: USE_CASE_LABELS["Casual wear"] ?? "Casual wear" },
+  { value: "Business casual", label: USE_CASE_LABELS["Business casual"] ?? "Business casual" },
+  { value: "Sportswear", label: USE_CASE_LABELS["Sportswear"] ?? "Sportswear" },
+  { value: "Outerwear", label: USE_CASE_LABELS["Outerwear"] ?? "Outerwear" },
+  { value: "Formal wear", label: USE_CASE_LABELS["Formal wear"] ?? "Formal wear" },
+  { value: "Loungewear", label: USE_CASE_LABELS["Loungewear"] ?? "Loungewear" },
+  { value: "Workwear", label: USE_CASE_LABELS["Workwear"] ?? "Workwear" },
+  { value: "Kids wear", label: USE_CASE_LABELS["Kids wear"] ?? "Kids wear" },
+  { value: "Uniforms", label: USE_CASE_LABELS["Uniforms"] ?? "Uniforms" },
+  { value: "Home textiles", label: USE_CASE_LABELS["Home textiles"] ?? "Home textiles" },
+];
 
-const PRICE_RANGE_OPTIONS = ["Budget", "Mid-range", "Premium", "Luxury"] as const;
+/** 価格帯オプション（内部値=英語、表示=日本語） */
+const PRICE_RANGE_OPTIONS: { value: string; label: string }[] = [
+  { value: "Budget", label: PRICE_RANGE_LABELS["Budget"] ?? "Budget" },
+  { value: "Mid-range", label: PRICE_RANGE_LABELS["Mid-range"] ?? "Mid-range" },
+  { value: "Premium", label: PRICE_RANGE_LABELS["Premium"] ?? "Premium" },
+  { value: "Luxury", label: PRICE_RANGE_LABELS["Luxury"] ?? "Luxury" },
+];
 
-const LEAD_TIME_RANGE_OPTIONS = [
-  "2-3 weeks",
-  "3-4 weeks",
-  "4-6 weeks",
-  "6-8 weeks",
-  "8-12 weeks",
-] as const;
+/** 納期オプション（内部値=英語、表示=日本語） */
+const LEAD_TIME_RANGE_OPTIONS: { value: string; label: string }[] = [
+  { value: "2-3 weeks", label: LEAD_TIME_LABELS["2-3 weeks"] ?? "2-3 weeks" },
+  { value: "3-4 weeks", label: LEAD_TIME_LABELS["3-4 weeks"] ?? "3-4 weeks" },
+  { value: "4-6 weeks", label: LEAD_TIME_LABELS["4-6 weeks"] ?? "4-6 weeks" },
+  { value: "6-8 weeks", label: LEAD_TIME_LABELS["6-8 weeks"] ?? "6-8 weeks" },
+  { value: "8-12 weeks", label: LEAD_TIME_LABELS["8-12 weeks"] ?? "8-12 weeks" },
+];
 
 // マッピング関数：Customer Request の入力値を検索フィルタに変換
 function mapToInitialFilters(
@@ -63,22 +76,16 @@ function mapToInitialFilters(
 ): InitialFilters {
   const filters: InitialFilters = {};
 
-  // まずはドロップダウンで選ばれたカテゴリをそのまま使う
-  if (opts?.useCaseCategory && USE_CASE_OPTIONS.includes(opts.useCaseCategory as (typeof USE_CASE_OPTIONS)[number])) {
+  // まずはドロップダウンで選ばれたカテゴリをそのまま使う（内部値=英語）
+  if (opts?.useCaseCategory && USE_CASE_OPTIONS.some((o) => o.value === opts.useCaseCategory)) {
     filters.useCase = opts.useCaseCategory;
   }
 
-  if (
-    opts?.priceRangeCategory &&
-    PRICE_RANGE_OPTIONS.includes(opts.priceRangeCategory as (typeof PRICE_RANGE_OPTIONS)[number])
-  ) {
+  if (opts?.priceRangeCategory && PRICE_RANGE_OPTIONS.some((o) => o.value === opts.priceRangeCategory)) {
     filters.priceRange = opts.priceRangeCategory;
   }
 
-  if (
-    opts?.leadTimeCategory &&
-    LEAD_TIME_RANGE_OPTIONS.includes(opts.leadTimeCategory as (typeof LEAD_TIME_RANGE_OPTIONS)[number])
-  ) {
+  if (opts?.leadTimeCategory && LEAD_TIME_RANGE_OPTIONS.some((o) => o.value === opts.leadTimeCategory)) {
     filters.leadTimeRange = opts.leadTimeCategory;
   }
 
@@ -409,8 +416,8 @@ export default function CustomerRequestPage() {
                         </FormControl>
                         <SelectContent>
                           {USE_CASE_OPTIONS.map((opt) => (
-                            <SelectItem key={opt} value={opt}>
-                              {opt}
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -446,8 +453,8 @@ export default function CustomerRequestPage() {
                         </FormControl>
                         <SelectContent>
                           {PRICE_RANGE_OPTIONS.map((opt) => (
-                            <SelectItem key={opt} value={opt}>
-                              {opt}
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -483,8 +490,8 @@ export default function CustomerRequestPage() {
                         </FormControl>
                         <SelectContent>
                           {LEAD_TIME_RANGE_OPTIONS.map((opt) => (
-                            <SelectItem key={opt} value={opt}>
-                              {opt}
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
                             </SelectItem>
                           ))}
                         </SelectContent>

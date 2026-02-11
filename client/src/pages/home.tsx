@@ -75,10 +75,10 @@ export default function Home() {
       setOutput(data);
       setInputError(null);
       toast({
-        title: data.cached ? "Retrieved from cache" : "Proposal generated",
+        title: data.cached ? "キャッシュから取得しました" : "提案を生成しました",
         description: data.cached
-          ? "Using cached result for this input."
-          : "Your fabric proposal has been generated successfully.",
+          ? "同じ入力のキャッシュ結果を使用しています。"
+          : "生地提案の生成が完了しました。",
       });
     },
     onError: (error: Error) => {
@@ -94,7 +94,7 @@ export default function Home() {
       } catch {}
       setInputError(message);
       toast({
-        title: "Generation failed",
+        title: "生成に失敗しました",
         description: message,
         variant: "destructive",
       });
@@ -107,7 +107,7 @@ export default function Home() {
       setInputJson(JSON.stringify(parsed, null, 2));
       setInputError(null);
     } catch (e) {
-      setInputError("Invalid JSON: Unable to parse");
+      setInputError("JSONの解析に失敗しました");
     }
   }, [inputJson]);
 
@@ -118,7 +118,7 @@ export default function Home() {
 
   const handleGenerate = useCallback(() => {
     if (!inputJson.trim()) {
-      setInputError("Please enter JSON input");
+      setInputError("JSONを入力してください");
       return;
     }
     try {
@@ -126,7 +126,7 @@ export default function Home() {
       setInputError(null);
       generateMutation.mutate(inputJson);
     } catch {
-      setInputError("Invalid JSON: Unable to parse");
+      setInputError("JSONの解析に失敗しました");
     }
   }, [inputJson, generateMutation]);
 
@@ -159,10 +159,10 @@ export default function Home() {
               </div>
               <div>
                 <h1 className="text-xl font-semibold tracking-tight">
-                  Fabric Proposal Assistant
+                  生地提案アシスタント
                 </h1>
                 <p className="text-xs text-muted-foreground">
-                  Internal sales tool
+                  社内営業ツール
                 </p>
               </div>
             </div>
@@ -178,7 +178,7 @@ export default function Home() {
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2">
                     <FileJson className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">JSON Input</span>
+                    <span className="text-sm font-medium">JSON入力</span>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <Button
@@ -188,7 +188,7 @@ export default function Home() {
                       disabled={isLoading || !inputJson.trim()}
                       data-testid="button-format-json"
                     >
-                      Format JSON
+                      JSONを整形
                     </Button>
                     <Button
                       variant="outline"
@@ -197,7 +197,7 @@ export default function Home() {
                       disabled={isLoading}
                       data-testid="button-load-sample"
                     >
-                      Load Sample
+                      サンプルを読み込み
                     </Button>
                   </div>
                 </div>
@@ -209,7 +209,7 @@ export default function Home() {
                     setInputJson(e.target.value);
                     setInputError(null);
                   }}
-                  placeholder='Paste your JSON here or click "Load Sample" to get started...'
+                  placeholder='JSONを貼り付けるか「サンプルを読み込み」をクリックしてください'
                   className="w-full min-h-[500px] p-4 font-mono text-sm bg-muted/30 border rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                   disabled={isLoading}
                   spellCheck={false}
@@ -233,12 +233,12 @@ export default function Home() {
                   {isLoading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Generating...
+                      生成中...
                     </>
                   ) : (
                     <>
                       <Sparkles className="mr-2 h-4 w-4" />
-                      Generate Proposal
+                      提案を生成
                     </>
                   )}
                 </Button>
@@ -258,7 +258,7 @@ export default function Home() {
                         data-testid="tab-text-output"
                       >
                         <AlignLeft className="h-4 w-4 mr-2" />
-                        Text Output
+                        テキスト出力
                       </TabsTrigger>
                       <TabsTrigger
                         value="json"
@@ -266,7 +266,7 @@ export default function Home() {
                         data-testid="tab-structured-json"
                       >
                         <FileJson className="h-4 w-4 mr-2" />
-                        Structured JSON
+                        構造化JSON
                       </TabsTrigger>
                     </TabsList>
                   </div>
@@ -285,12 +285,12 @@ export default function Home() {
                         {copiedText ? (
                           <>
                             <Check className="h-4 w-4 mr-1" />
-                            Copied
+                            コピーしました
                           </>
                         ) : (
                           <>
                             <Copy className="h-4 w-4 mr-1" />
-                            Copy All
+                            全文コピー
                           </>
                         )}
                       </Button>
@@ -312,10 +312,10 @@ export default function Home() {
                         >
                           <AlignLeft className="h-12 w-12 mb-4 opacity-30" />
                           <p className="text-sm">
-                            Generated text output will appear here
+                            生成されたテキストがここに表示されます
                           </p>
                           <p className="text-xs mt-1">
-                            Enter JSON input and click Generate
+                            JSONを入力して「提案を生成」をクリックしてください
                           </p>
                         </div>
                       )}
@@ -336,12 +336,12 @@ export default function Home() {
                         {copiedJson ? (
                           <>
                             <Check className="h-4 w-4 mr-1" />
-                            Copied
+                            コピーしました
                           </>
                         ) : (
                           <>
                             <Copy className="h-4 w-4 mr-1" />
-                            Copy JSON
+                            JSONをコピー
                           </>
                         )}
                       </Button>
@@ -361,10 +361,10 @@ export default function Home() {
                         >
                           <FileJson className="h-12 w-12 mb-4 opacity-30" />
                           <p className="text-sm">
-                            Structured JSON output will appear here
+                            構造化JSONがここに表示されます
                           </p>
                           <p className="text-xs mt-1">
-                            Enter JSON input and click Generate
+                            JSONを入力して「提案を生成」をクリックしてください
                           </p>
                         </div>
                       )}
